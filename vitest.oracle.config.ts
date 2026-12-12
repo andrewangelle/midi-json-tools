@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 import tsConfigPaths from 'vite-tsconfig-paths';
 import { defineConfig } from 'vitest/config';
 
-// Each package keeps its oracles in its own `oracles/` directory. They import
+// Each package keeps its oracles in its own `oracles/` directory and runs them
+// with this config from its own directory. They import
 // the workspace packages from their source, not their built `dist`, so that
 // the gap check's changes to `src` reach every oracle.
 const source = (path: string) =>
@@ -21,6 +22,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['packages/*/oracles/**/*.oracle.ts'],
+    include: ['**/oracles/**/*.oracle.ts'],
   },
 });

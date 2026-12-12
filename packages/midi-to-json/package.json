@@ -22,7 +22,9 @@
   ],
   "scripts": {
     "build": "pnpm exec tsdown",
-    "test:types": "tsc --noEmit"
+    "test:types": "tsc --noEmit",
+    "test:oracles": "pnpm exec vitest run --config ../../vitest.oracle.config.ts --root .",
+    "test:oracles:gaps": "pnpm exec oracle-gaps --package ../.. --config vitest.oracle.config.ts --seed 1 --source packages/midi-to-json/src/index.ts,packages/midi-to-json/src/utils/hexify-number.ts,packages/midi-to-json/src/utils/hexify.ts,packages/midi-to-json/src/utils/parse-event.ts,packages/midi-to-json/src/utils/parse-header-chunk.ts,packages/midi-to-json/src/utils/parse-meta-event.ts,packages/midi-to-json/src/utils/parse-midi-event.ts,packages/midi-to-json/src/utils/parse-sysex-event.ts,packages/midi-to-json/src/utils/parse-track-chunk.ts,packages/midi-to-json/src/utils/read-variable-length-quantity.ts,packages/midi-to-json/src/utils/stringify.ts,packages/types/src/guards.ts"
   },
   "dependencies": {
     "@midi-json-tools/types": "workspace:*"

@@ -59,4 +59,7 @@ jobs:
       - name: Run Types Checks
         run: pnpm test:types
 
+      - name: Run Oracle Tests
+        run: pnpm test:oracles
+
 

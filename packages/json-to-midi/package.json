@@ -22,13 +22,16 @@
   ],
   "scripts": {
     "build": "pnpm exec tsdown",
-    "test:types": "tsc --noEmit"
+    "test:types": "tsc --noEmit",
+    "test:oracles": "pnpm exec vitest run --config ../../vitest.oracle.config.ts --root .",
+    "test:oracles:gaps": "pnpm exec oracle-gaps --package ../.. --config vitest.oracle.config.ts --seed 1 --source packages/encode-midi-event/src/encode-midi-event.ts,packages/encode-midi-event/src/utils/create-array-buffer-with-data-view.ts,packages/encode-midi-event/src/utils/create-encode-midi-event.ts,packages/encode-midi-event/src/utils/encode-midi-meta-event-with-text.ts,packages/encode-midi-event/src/utils/join-array-buffers.ts,packages/encode-midi-event/src/utils/validate.ts,packages/encode-midi-event/src/utils/write-variable-length-quantity.ts,packages/json-to-midi/src/index.ts,packages/json-to-midi/src/utils/encode-header-chunk.ts,packages/json-to-midi/src/utils/encode-track-chunk.ts,packages/json-to-midi/src/utils/join-array-buffers.ts,packages/midi-to-json/src/index.ts,packages/midi-to-json/src/utils/hexify-number.ts,packages/midi-to-json/src/utils/hexify.ts,packages/midi-to-json/src/utils/parse-event.ts,packages/midi-to-json/src/utils/parse-header-chunk.ts,packages/midi-to-json/src/utils/parse-meta-event.ts,packages/midi-to-json/src/utils/parse-midi-event.ts,packages/midi-to-json/src/utils/parse-sysex-event.ts,packages/midi-to-json/src/utils/parse-track-chunk.ts,packages/midi-to-json/src/utils/read-variable-length-quantity.ts,packages/midi-to-json/src/utils/stringify.ts,packages/types/src/guards.ts"
   },
   "dependencies": {
     "@midi-json-tools/types": "workspace:*",
     "@midi-json-tools/encode-midi-event": "workspace:*"
   },
   "devDependencies": {
+    "@midi-json-tools/midi-to-json": "workspace:*",
     "@midi-json-tools/test-utils": "workspace:*"
   },
   "packageManager": "pnpm@9.15.5"

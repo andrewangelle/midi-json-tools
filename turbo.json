@@ -11,6 +11,14 @@
       "outputs": [],
       "dependsOn": ["^build"] 
     },
+    "test:oracles": {
+      "cache": false,
+      "dependsOn": ["^build"]
+    },
+    "test:oracles:gaps": {
+      "cache": false,
+      "dependsOn": ["^build"]
+    },
     "@midi-json-tools/json-to-midi#build": {
       "cache": true,
       "outputs": [],
@@ -24,6 +32,16 @@
       "outputs": [],
       "dependsOn": []
     },
+    "@midi-json-tools/json-to-midi#test:oracles": {
+      "cache": true,
+      "outputs": [],
+      "dependsOn": ["build"]
+    },
+    "@midi-json-tools/json-to-midi#test:oracles:gaps": {
+      "cache": true,
+      "outputs": [],
+      "dependsOn": ["build"]
+    },
     "@midi-json-tools/midi-to-json#build": {
       "cache": true,
       "outputs": [],
@@ -33,6 +51,16 @@
       ]
     },
     "@midi-json-tools/midi-to-json#test:types": {
+      "cache": true,
+      "outputs": [],
+      "dependsOn": ["build"]
+    },
+    "@midi-json-tools/midi-to-json#test:oracles": {
+      "cache": true,
+      "outputs": [],
+      "dependsOn": ["build"]
+    },
+    "@midi-json-tools/midi-to-json#test:oracles:gaps": {
       "cache": true,
       "outputs": [],
       "dependsOn": ["build"]
