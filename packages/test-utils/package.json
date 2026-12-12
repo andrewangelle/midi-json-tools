@@ -28,5 +28,8 @@
   "devDependencies": {
     "@midi-json-tools/types": "workspace:*"
   },
-  "packageManager": "pnpm@9.15.5"
+  "packageManager": "pnpm@9.15.5",
+  "dependencies": {
+    "fast-check": "^4"
+  }
 }
