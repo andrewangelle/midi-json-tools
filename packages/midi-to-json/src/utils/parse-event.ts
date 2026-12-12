@@ -1,7 +1,7 @@
 import type { MidiEvent } from '@midi-json-tools/types';
 import { parseMetaEvent } from '~/utils/parse-meta-event';
 import { parseMidiEvent } from '~/utils/parse-midi-event';
-import { parseSysexEvent } from '~/utils/parse-sysex-event';
+import { parseEscapeEvent, parseSysexEvent } from '~/utils/parse-sysex-event';
 import { readVariableLengthQuantity } from '~/utils/read-variable-length-quantity';
 
 /**
@@ -28,6 +28,8 @@ export function parseEvent(
 
   if (eventTypeByte === 0xf0) {
     result = parseSysexEvent(dataView, nextOffset + 1);
+  } else if (eventTypeByte === 0xf7) {
+    result = parseEscapeEvent(dataView, nextOffset + 1);
   } else if (eventTypeByte === 0xff) {
     result = parseMetaEvent(dataView, nextOffset + 1);
   } else {

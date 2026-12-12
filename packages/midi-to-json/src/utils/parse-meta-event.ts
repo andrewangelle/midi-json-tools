@@ -24,6 +24,8 @@ import { hexifyNumber } from '~/utils/hexify-number';
 import { readVariableLengthQuantity } from '~/utils/read-variable-length-quantity';
 import { stringify } from '~/utils/stringify';
 
+const SMPTE_FRAME_RATES = [24, 25, 29, 30];
+
 /**
  * @name parseMetaEvent
  * @description This function handles parsing the meta information for a midi event
@@ -117,21 +119,12 @@ export function parseMetaEvent(
       },
     };
   } else if (metaTypeByte === 0x54) {
-    let frameRate: number | undefined;
-
     // @todo length must be 5
 
     const hourByte = dataView.getUint8(nextOffset);
 
-    if ((hourByte & 0x60) === 0x00) {
-      frameRate = 24;
-    } else if ((hourByte & 0x60) === 0x20) {
-      frameRate = 25;
-    } else if ((hourByte & 0x60) === 0x40) {
-      frameRate = 29;
-    } else if ((hourByte & 0x60) === 0x60) {
-      frameRate = 30;
-    }
+    // The frame rate is in the two bits above the hour.
+    const frameRate = SMPTE_FRAME_RATES[(hourByte >> 5) & 0x03];
 
     event = <MidiSmpteOffsetEvent>{
       smpteOffset: {

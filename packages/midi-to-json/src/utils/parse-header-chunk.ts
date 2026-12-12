@@ -9,6 +9,7 @@ import { stringify } from '~/utils/stringify';
 export function parseHeaderChunk(dataView: DataView): {
   division: number;
   format: number;
+  length: number;
   numberOfTracks: number;
 } {
   if (dataView.byteLength < 14) {
@@ -23,9 +24,12 @@ export function parseHeaderChunk(dataView: DataView): {
     );
   }
 
-  if (dataView.getUint32(4) !== 6) {
+  // A longer header may carry parameters added after SMF 1.0: read past them.
+  const length = dataView.getUint32(4);
+
+  if (length < 6) {
     throw new Error(
-      `The header has an unexpected length of ${dataView.getUint32(4)} instead of 6`,
+      `The header has an unexpected length of ${length} instead of at least 6`,
     );
   }
 
@@ -38,6 +42,7 @@ export function parseHeaderChunk(dataView: DataView): {
   return {
     division,
     format,
+    length,
     numberOfTracks,
   };
 }

@@ -1,4 +1,5 @@
 import type { EncodeMidiMetaEventWithTextFactory } from '@midi-json-tools/types';
+import { text } from '~/utils/validate';
 
 /**
  * @name createEncodeMidiMetaEventWithText
@@ -21,7 +22,7 @@ export const createEncodeMidiMetaEventWithText: EncodeMidiMetaEventWithTextFacto
       dataView.setUint8(1, metaTypeByte);
 
       const textArrayBuffer = textEncoder.encode(
-        event[key] as string | undefined,
+        text(event[key], String(key)),
       ).buffer;
 
       const textLengthArrayBuffer = writeVariableLengthQuantity(
