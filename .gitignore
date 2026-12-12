@@ -48,3 +48,6 @@ Thumbs.db
 examples/example-output/**/*
 
 .pnpm-store
+**/.oracle-gaps*
+# @tanstack/oracles preview feedback log
+oracles-feedback.md

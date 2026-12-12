@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@midi-json-tools/*": ["./packages/*/dist/index.d.mts"]
+    }
+  },
+  "include": ["packages/*/oracles/**/*.ts", "vitest.oracle.config.ts"]
+}
