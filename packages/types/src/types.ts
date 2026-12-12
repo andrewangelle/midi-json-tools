@@ -42,6 +42,14 @@ export interface MidiSysexEvent extends MidiStatusEvent {
 }
 
 /**
+ * A type of midi value found in an event object: an F7 event, whose bytes are
+ * sent as they are (a sysex continuation packet, or an escaped message)
+ */
+export interface MidiEscapeEvent extends MidiMetaEvent {
+  escape: string;
+}
+
+/**
  * A type of midi value found in an event object
  */
 export interface MidiStatusEvent extends ValueMap {
@@ -280,7 +288,8 @@ export type MidiStatusEventType =
   | MidiNoteOnEvent
   | MidiPitchBendEvent
   | MidiProgramChangeEvent
-  | MidiSysexEvent;
+  | MidiSysexEvent
+  | MidiEscapeEvent;
 
 /**
  * A union of possible types of ArrayBuffers

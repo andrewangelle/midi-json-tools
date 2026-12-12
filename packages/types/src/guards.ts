@@ -6,6 +6,7 @@ import type {
   MidiCuePointEvent,
   MidiDeviceNameEvent,
   MidiEndOfTrackEvent,
+  MidiEscapeEvent,
   MidiEvent,
   MidiInstrumentNameEvent,
   MidiKeyPressureEvent,
@@ -90,6 +91,18 @@ export function isMidiSysexEvent(
   event: Partial<MidiEvent>,
 ): event is MidiSysexEvent {
   return (<MidiSysexEvent>event).sysex !== undefined;
+}
+
+/**
+ * type guard for a MidiEscapeEvent object
+ * @name isMidiEscapeEvent
+ * @param {Partial<MidiEvent>} event
+ * @returns {boolean}
+ */
+export function isMidiEscapeEvent(
+  event: Partial<MidiEvent>,
+): event is MidiEscapeEvent {
+  return (<MidiEscapeEvent>event).escape !== undefined;
 }
 
 /**
