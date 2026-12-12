@@ -38,10 +38,14 @@
  * fallback is for bytes that are not UTF-8. `invalid value`: for every file
  * with one event whose field holds a value outside its range (too large, too
  * small, a fraction, NaN, the wrong type, or missing), `jsonToMidi` throws an
- * error whose message names the field's path in quotes and says "event at
- * index i of the track at index t". `unencodable event`: for every file with
- * one entry that is no event (not an object, or an object with no event's
- * key), it throws a message with that same position. `invalid file`: for every
+ * error whose message says "<value> for "<path>"", the value as JSON when it
+ * is a string and as JavaScript prints it otherwise, and "event at index i of
+ * the track at index t". `unencodable event`: for every file with one entry
+ * that is no event (not an object, or an object with no event's key), it
+ * throws a message with that same position and the words "Unencodable
+ * event". A meta event of a type that has no kind of its own is
+ * `unknownMeta`, and its type must be one of those: `{ type: '51' }` would
+ * read back as a setTempo. `invalid file`: for every
  * input that is not a MIDI-file object (not an object, a binary file, a
  * division or format outside an unsigned 16-bit integer, tracks that are not
  * an array of arrays), it throws 'The given JSON object seems to be invalid.'
@@ -54,7 +58,8 @@
  * break exactly one thing: every field of every kind, each way. Constructed
  * histories reach a four-byte delta, a payload whose length needs two bytes,
  * a file with no tracks, an F7 escape event, lower-case hex, the largest
- * denominator (2^255), a replacement character, and a velocity-0 noteOn.
+ * denominator (2^255), a replacement character, a velocity-0 noteOn, and an
+ * unknown meta event.
  * The driver records the bytes or the error's message; the check compares
  * them with the model.
  *
@@ -115,6 +120,7 @@ function fileStates(file: File): Array<string> {
   if (all.some((event) => textOf(event).some((text) => new TextEncoder().encode(text).length >= 128)))
     states.push('payload of 128 bytes or more');
   if (all.some((event) => 'escape' in event)) states.push('escape event');
+  if (all.some((event) => 'unknownMeta' in event)) states.push('unknown meta event');
   if (all.some((event) => (event as { timeSignature?: { denominator: number } }).timeSignature?.denominator === 2 ** 255))
     states.push('largest denominator');
   if (all.some((event) => /[a-f]/.test(String((event as Record<string, unknown>).sysex ?? '')))) states.push('lower-case hex');
@@ -162,7 +168,7 @@ oracleProperty({
     runs: 100,
     fixedSeeds: [1],
     states: ['no tracks', 'four-byte delta', 'payload of 128 bytes or more', 'escape event', 'lower-case hex', 'largest denominator'],
-    measured: ['replacement character', 'noteOn with velocity 0'],
+    measured: ['replacement character', 'noteOn with velocity 0', 'unknown meta event'],
     constructed: [
       { name: 'no tracks', enters: ['no tracks'], build: (file: File): File => ({ ...file, tracks: [] }) },
       boundary('four-byte delta', { delta: 0x0fffffff, endOfTrack: true } as Event),
@@ -230,7 +236,14 @@ oracleProperty({
     arbitrary: fileArb('upper'),
     runs: 100,
     fixedSeeds: [1],
-    states: ['four-byte delta', 'payload of 128 bytes or more', 'escape event', 'replacement character', 'noteOn with velocity 0'],
+    states: [
+      'four-byte delta',
+      'payload of 128 bytes or more',
+      'escape event',
+      'replacement character',
+      'noteOn with velocity 0',
+      'unknown meta event',
+    ],
     measured: ['no tracks', 'largest denominator'],
     constructed: [
       boundary('four-byte delta', { delta: 0x0fffffff, endOfTrack: true } as Event),
@@ -238,6 +251,7 @@ oracleProperty({
       boundary('escape event', { delta: 0, escape: 'F301' } as Event),
       boundary('replacement character', { delta: 0, lyric: 'x � y é' } as Event),
       boundary('noteOn with velocity 0', { channel: 0, delta: 0, noteOn: { noteNumber: 60, velocity: 0 } } as Event),
+      boundary('unknown meta event', { delta: 0, unknownMeta: { type: '00', data: '0001' } } as Event),
     ],
   },
   // The file itself, with each velocity-0 noteOn as the noteOff it reads back as.
@@ -289,7 +303,16 @@ function breaks(field: Field, kindKey: string): Array<Break> {
         ...parentNull,
       ];
     case 'oneOf':
-      return [...(typeof field.values[0] === 'number' ? values(23, '24') : values('10', '0a', 10)), ...missing, ...parentNull];
+      // Values outside the field's list: for a number, another number and a
+      // string; for a string, a number and strings that are not listed (a
+      // lower-case type, or a meta type that has a kind of its own).
+      return [
+        ...(typeof field.values[0] === 'number'
+          ? values(23, '24')
+          : values(...['10', '51', '0a', 10].filter((v) => !field.values.includes(v)))),
+        ...missing,
+        ...parentNull,
+      ];
     case 'pow2':
       return [...values(3, 0.5, 2 ** 256, Number.NaN, '4'), ...missing, ...parentNull];
     case 'hex':
@@ -318,6 +341,7 @@ const replaced = (file: File, t: number, i: number, entry: unknown): unknown => 
   tracks: file.tracks.map((events, k) => (k === t ? events.map((event, j) => (j === i ? entry : event)) : events)),
 });
 const where = (t: number, i: number) => `event at index ${i} of the track at index ${t}`;
+const shown = (value: unknown) => (typeof value === 'string' ? JSON.stringify(value) : String(value));
 
 type InvalidValue = { file: File; track: number; index: number; field: number; bad: number };
 
@@ -366,8 +390,8 @@ oracleProperty({
   id: 'invalid value',
   law: {
     statement:
-      'For every MIDI-file JSON with one event whose field holds a value outside its range (too large, too small, a fraction, NaN, the wrong type, or missing), jsonToMidi throws an error whose message names the field\'s path in quotes and says "event at index i of the track at index t".',
-    authority: 'Decision by Andrew Angelle (GitHub andrewangelle), 2026-12-12: jsonToMidi throws a clear error for a value its field cannot hold, naming the track, the index, and the field. Ranges from the SMF 1.0 specification.',
+      'For every MIDI-file JSON with one event whose field holds a value outside its range (too large, too small, a fraction, NaN, the wrong type, or missing), jsonToMidi throws an error whose message says "<value> for "<path>"" (the value as JSON when it is a string, as JavaScript prints it otherwise) and "event at index i of the track at index t".',
+    authority: 'Decisions by Andrew Angelle (GitHub andrewangelle), 2026-12-12: jsonToMidi throws a clear error for a value its field cannot hold, naming the track, the index, and the field, and showing the value. Ranges from the SMF 1.0 specification.',
     limits: 'Exactly one value is broken per file. A field inside an object that is null is missing: the message names a field inside that object.',
   },
   owns: [
@@ -410,8 +434,11 @@ oracleProperty({
       : setPath(event as Record<string, unknown>, field.path, b.value);
     return { input: replaced(h.file, t, i, broken), t, i, path: field.path, parent, b };
   },
-  // The message names the broken field; with its object null, any field inside it.
-  model: (plan) => ({ names: [plan.b.parentNull ? `"${plan.parent}.` : `"${plan.path}"`, where(plan.t, plan.i)] }),
+  // The message shows the value and names the broken field; with its object
+  // null, the field inside it is missing.
+  model: (plan) => ({
+    names: [plan.b.parentNull ? `undefined for "${plan.parent}.` : `${shown(plan.b.value)} for "${plan.path}"`, where(plan.t, plan.i)],
+  }),
   reached: (plan) => [stateOf(plan.b)],
   driver: (plan, observe) => write(plan.input, observe),
   check: (_plan, trace, expected): Verdict => {
@@ -429,6 +456,17 @@ oracleProperty({
       law: 'invalid value',
       history: { constructed: 'noteOn: noteOn.noteNumber, value 128' },
       corrupt: (trace) => trace.map((o) => (o.checkpoint === 'error' ? { ...o, value: 'Invalid value 128 for "noteOn.noteNumber".' } : o)),
+    },
+    {
+      name: 'a message without the value',
+      law: 'invalid value',
+      history: { constructed: 'noteOn: noteOn.noteNumber, value 128' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error'
+            ? { ...o, value: 'Cannot encode the event at index 0 of the track at index 0. Invalid value for "noteOn.noteNumber".' }
+            : o,
+        ),
     },
   ],
 });
@@ -449,9 +487,9 @@ oracleProperty({
   id: 'unencodable event',
   law: {
     statement:
-      'For every MIDI-file JSON with one entry that is no event (not an object, or an object with no event\'s key), jsonToMidi throws an error whose message says "event at index i of the track at index t".',
+      'For every MIDI-file JSON with one entry that is no event (not an object, or an object with no event\'s key), jsonToMidi throws an error whose message says "event at index i of the track at index t" and "Unencodable event".',
     authority:
-      'Decision by Andrew Angelle (GitHub andrewangelle), 2026-12-12: errors name the track and the event index. The intent is in packages/json-to-midi/src/index.ts:28 and src/utils/encode-track-chunk.ts:36.',
+      'Decisions by Andrew Angelle (GitHub andrewangelle), 2026-12-12: errors name the track and the event index, and say "Unencodable event" for an entry that is no event.',
     limits: 'Exactly one entry is broken per file.',
   },
   owns: [
@@ -461,6 +499,9 @@ oracleProperty({
     'packages/encode-midi-event/src/utils/validate.ts',
     'packages/types/src/guards.ts',
   ],
+  // An array is rejected before the kind guards run: the same error, with
+  // less work. The bound keeps that shortcut.
+  work: { ratio: 1.01 },
   histories: {
     arbitrary: fc.record({
       file: fileArb('any', 1),
@@ -495,16 +536,17 @@ oracleProperty({
     const entry = NOT_EVENTS[h.entry](h.file.tracks[t][i].delta);
     return { input: replaced(h.file, t, i, entry), t, i, entry };
   },
-  model: (plan) => ({ names: [where(plan.t, plan.i)] }),
+  model: (plan) => ({ names: [where(plan.t, plan.i), 'Unencodable event'] }),
   reached: (plan) => (typeof plan.entry === 'object' && plan.entry !== null && !Array.isArray(plan.entry) ? ['no event key'] : ['not an object']),
   driver: (plan, observe) => write(plan.input, observe),
   check: (_plan, trace, expected): Verdict => {
     const message = seen(trace, 'error');
     if (typeof message !== 'string')
       return violation('error', 'jsonToMidi returned instead of throwing', 'unencodable event', { actual: seen(trace, 'bytes'), expected });
-    return message.includes(expected.names[0])
+    const missing = expected.names.filter((name) => !message.includes(name));
+    return missing.length === 0
       ? pass
-      : violation('error', `the message does not name ${expected.names[0]}`, 'unencodable event', { actual: message, expected });
+      : violation('error', `the message does not say ${missing.join(' or ')}`, 'unencodable event', { actual: message, expected });
   },
   calibrations: [
     {
@@ -512,6 +554,17 @@ oracleProperty({
       law: 'unencodable event',
       history: { constructed: 'no event key in a later track' },
       corrupt: (trace) => trace.map((o) => (o.checkpoint === 'error' ? { ...o, value: 'Unencodable event with a delta of "0".' } : o)),
+    },
+    {
+      name: 'a TypeError in place of the reason',
+      law: 'unencodable event',
+      history: { constructed: 'not an object' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error'
+            ? { ...o, value: "Cannot encode the event at index 0 of the track at index 0. Cannot read properties of null (reading 'channelPrefix')" }
+            : o,
+        ),
     },
   ],
 });

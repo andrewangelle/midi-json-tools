@@ -50,6 +50,17 @@ export interface MidiEscapeEvent extends MidiMetaEvent {
 }
 
 /**
+ * A type of midi value found in an event object: a meta event of a type that
+ * has no event type of its own, with its metaTypeByte and its data in hex
+ */
+export interface MidiUnknownMetaEvent extends MidiMetaEvent {
+  unknownMeta: {
+    type: string;
+    data: string;
+  };
+}
+
+/**
  * A type of midi value found in an event object
  */
 export interface MidiStatusEvent extends ValueMap {
@@ -275,7 +286,8 @@ export type MidiMetaEventType =
   | MidiTextEvent
   | MidiTimeSignatureEvent
   | MidiTrackNameEvent
-  | MidiUnknownTextEvent;
+  | MidiUnknownTextEvent
+  | MidiUnknownMetaEvent;
 
 /**
  * A union of all midi status event types

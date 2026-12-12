@@ -26,6 +26,7 @@ import {
   isMidiTextEvent,
   isMidiTimeSignatureEvent,
   isMidiTrackNameEvent,
+  isMidiUnknownMetaEvent,
   isMidiUnknownTextEvent,
 } from '@midi-json-tools/types';
 import { hexBytes, integer, invalidValue } from '~/utils/validate';
@@ -265,6 +266,20 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
       ]);
     }
 
+    if (isMidiUnknownMetaEvent(event)) {
+      // A type with an event type of its own would read back as that event.
+      const type = event.unknownMeta?.type;
+
+      if (!UNKNOWN_META_TYPE_BYTES.includes(type)) {
+        invalidValue('unknownMeta.type', type);
+      }
+
+      return encodeMetaEvent(
+        Number.parseInt(type, 16),
+        hexBytes(event.unknownMeta.data, 'unknownMeta.data'),
+      );
+    }
+
     if (isMidiUnknownTextEvent(event)) {
       if (!UNKNOWN_TEXT_META_TYPE_BYTES.includes(event.metaTypeByte)) {
         invalidValue('metaTypeByte', event.metaTypeByte);
@@ -304,3 +319,16 @@ const UNKNOWN_TEXT_META_TYPE_BYTES: ReadonlyArray<unknown> = [
   '0E',
   '0F',
 ];
+
+// The metaTypeBytes that have an event type of its own.
+const KNOWN_META_TYPE_BYTES = [
+  0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d,
+  0x0e, 0x0f, 0x20, 0x21, 0x2f, 0x51, 0x54, 0x58, 0x59, 0x7f,
+];
+
+const UNKNOWN_META_TYPE_BYTES: ReadonlyArray<unknown> = Array.from(
+  { length: 0x100 },
+  (_, type) => type,
+)
+  .filter((type) => !KNOWN_META_TYPE_BYTES.includes(type))
+  .map((type) => type.toString(16).toUpperCase().padStart(2, '0'));

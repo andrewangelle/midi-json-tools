@@ -8,6 +8,8 @@
  * midiToJson(file(events, { runningStatus })) // → { format, division, tracks: events }, a velocity-0 noteOn as noteOff
  * midiToJson(file(events, { unknownChunks, longerHeader })) // → the same JSON as without them
  * midiToJson(file([{ delta: 0, escape: 'F301' }])) // → [{ delta: 0, escape: 'F301' }]
+ * midiToJson(file([lyric bytes A9])) // → [{ delta: 0, lyric: '©' }]: not UTF-8, so Latin-1
+ * midiToJson(bytes 'RIFF…') // → throws 'Unexpected characters "RIFF" found instead of "MThd"'
  * ```
  *
  * Why does `90 3C 40 00 3E 40` hold two note-ons? The second event has no
@@ -22,7 +24,8 @@
  * byte, written or carried over by running status. The chunks: a header chunk
  * whose length the reader honors, track chunks, and chunks of any other type
  * that the reader skips. The events: each event's JSON, as `smf-model` in
- * `@midi-json-tools/test-utils` describes it, with F7 events as `escape`.
+ * `@midi-json-tools/test-utils` describes it, with F7 events as `escape` and
+ * meta events of a type with no kind of their own as `unknownMeta`.
  *
  * `parse`: for every list of tracks of valid events, written as an SMF 1.0
  * file in which any channel message may leave out a status byte that repeats
@@ -32,7 +35,14 @@
  * before, between, or after its tracks, and a header longer than six bytes,
  * `midiToJson` returns what it returns for the file without them. The
  * specification says readers must skip chunks they do not know and honor the
- * header's length.
+ * header's length. `latin-1 text`: for every text meta event, `midiToJson`
+ * reads its bytes as UTF-8 when they are valid UTF-8, and as Latin-1
+ * otherwise, so the single byte A9 of an older file reads as "©". `not a midi
+ * file`: for every byte string that is not a MIDI file (fewer than 14 bytes,
+ * not starting with "MThd", a header length below 6, or an event whose status
+ * byte the reader cannot use: F1 to F6, F8 to FE, or a data byte with no
+ * status before it), `midiToJson` throws an Error naming what it found: the
+ * number of bytes, the four characters, the length, or the byte in hex.
  *
  * The model is the generated events themselves: a history is a list of
  * tracks, each event with a request to use running status, and `smf-model`
@@ -41,15 +51,18 @@
  * escape event cancels running status). The expected JSON is the events, with
  * each velocity-0 noteOn as a noteOff. The driver calls `midiToJson` on the
  * bytes and records its JSON or its error. Constructed histories reach running
- * status, running status across a velocity-0 noteOn, an escape event, a
- * replacement character in text, and unknown chunks before and after the
- * tracks with a longer header.
+ * status, running status across a velocity-0 noteOn, an escape event, an
+ * unknown meta event, a replacement character in text, and unknown chunks
+ * before and after the tracks with a longer header. The text histories are
+ * byte strings, mostly not UTF-8, written as the event's data; the model
+ * decodes them with the platform's UTF-8 and Latin-1 decoders. The histories
+ * of things that are not MIDI files each break one part of a valid file.
  *
- * Limits: text is written as UTF-8, so the Latin-1 fallback for older files
- * is not checked. Unknown chunk types starting with "M" are not generated.
- * Running status across a meta or sysex event, which the specification does
- * not allow, and malformed files (a wrong chunk length, a truncated event)
- * are not generated.
+ * Limits: unknown chunk types starting with "M" are not generated. Running
+ * status across a meta or sysex event, which the specification does not
+ * allow, is not generated. Files with a wrong chunk length or a truncated
+ * event are not generated. The four characters of a file that does not start
+ * with "MThd" are printable ASCII.
  */
 
 import { midiToJson } from '@midi-json-tools/midi-to-json';
@@ -62,8 +75,9 @@ import {
   MAX_EVENTS,
   parsed,
   track,
+  vlq,
 } from '@midi-json-tools/test-utils';
-import { differs, type Observation, oracleProperty, pass, type Verdict } from '@tanstack/oracles';
+import { differs, type Observation, oracleProperty, pass, type Verdict, violation } from '@tanstack/oracles';
 import fc from 'fast-check';
 
 type Step = { event: Event; running: boolean };
@@ -130,6 +144,7 @@ const seen = (trace: ReadonlyArray<Observation>, checkpoint: string) =>
   trace.find((observation) => observation.checkpoint === checkpoint)?.value;
 
 const isChannel = (event: Event) => 'channel' in event;
+
 // Running status is used where a channel message asks for it and repeats
 // the status of the channel message just before it.
 function songStates(song: Song): Array<string> {
@@ -144,6 +159,7 @@ function songStates(song: Song): Array<string> {
         if ((step.event as { noteOn?: { velocity: number } }).noteOn?.velocity === 0) states.add('running status into a velocity-0 noteOn');
       }
       if ('escape' in step.event) states.add('escape event');
+      if ('unknownMeta' in step.event) states.add('unknown meta event');
       if (Object.values(step.event).some((v) => typeof v === 'string' && v.includes('�'))) states.add('replacement character');
     });
   }
@@ -189,7 +205,13 @@ oracleProperty({
     arbitrary: fc.record(songShape),
     runs: 100,
     fixedSeeds: [1],
-    states: ['running status', 'running status into a velocity-0 noteOn', 'escape event', 'replacement character'],
+    states: [
+      'running status',
+      'running status into a velocity-0 noteOn',
+      'escape event',
+      'unknown meta event',
+      'replacement character',
+    ],
     constructed: [
       {
         name: 'running status',
@@ -205,6 +227,12 @@ oracleProperty({
         name: 'escape event',
         enters: ['escape event'],
         build: (song: Song): Song => first(song, [{ event: { delta: 0, escape: 'F301' } as Event, running: false }]),
+      },
+      {
+        name: 'unknown meta event',
+        enters: ['unknown meta event'],
+        build: (song: Song): Song =>
+          first(song, [{ event: { delta: 0, unknownMeta: { type: '00', data: '0001' } } as Event, running: false }]),
       },
       {
         name: 'replacement character',
@@ -294,6 +322,246 @@ oracleProperty({
           file.tracks.unshift([]);
           return { ...o, value: file };
         }),
+    },
+  ],
+});
+
+// ---- latin-1 text ----------------------------------------------------------
+
+// Each text meta type and the JSON of its event: the nine named kinds, then
+// the unknown text types 0A to 0F.
+const TEXT_TYPES: ReadonlyArray<[number, (text: string) => Record<string, string>]> = [
+  ...(
+    ['text', 'copyrightNotice', 'trackName', 'instrumentName', 'lyric', 'marker', 'cuePoint', 'programName', 'deviceName'] as const
+  ).map((key, i): [number, (text: string) => Record<string, string>] => [i + 1, (text) => ({ [key]: text })]),
+  ...[0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f].map((type): [number, (text: string) => Record<string, string>] => [
+    type,
+    (text) => ({ metaTypeByte: type.toString(16).toUpperCase().padStart(2, '0'), text }),
+  ]),
+];
+
+type RawText = { type: number; bytes: Array<number> };
+
+// Bytes of an older file: printable ASCII mixed with bytes above 7F, which are
+// rarely valid UTF-8.
+const rawTextArb = fc.record({
+  type: fc.nat({ max: TEXT_TYPES.length - 1 }),
+  bytes: fc.array(fc.oneof(fc.integer({ min: 0x20, max: 0x7e }), fc.integer({ min: 0x80, max: 0xff })), { maxLength: 16 }),
+});
+
+const isUtf8 = (bytes: ReadonlyArray<number>) => {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+    return true;
+  } catch {
+    return false;
+  }
+};
+// The text the bytes hold: UTF-8 when they are valid UTF-8, Latin-1 otherwise.
+const textOf = (bytes: ReadonlyArray<number>) =>
+  new TextDecoder(isUtf8(bytes) ? 'utf-8' : 'iso-8859-1').decode(new Uint8Array(bytes));
+
+const rawTextFile = (texts: ReadonlyArray<RawText>): Bytes => [
+  ...header(0, 1, 96),
+  ...chunk(
+    'MTrk',
+    texts.flatMap(({ type, bytes }) => [0x00, 0xff, TEXT_TYPES[type][0], ...vlq(bytes.length), ...bytes]),
+  ),
+];
+
+oracleProperty({
+  id: 'latin-1 text',
+  law: {
+    statement:
+      'For every text meta event (types 01 to 0F), midiToJson reads its bytes as UTF-8 when they are valid UTF-8, and as Latin-1 (ISO-8859-1) otherwise.',
+    authority:
+      'packages/midi-to-json/src/utils/stringify.ts:19-20 ("older MIDI files (e.g., copyright symbol © as single byte 0xA9)") and the fix fb733bf, "Issue #25 Fix incorrect charset". Adopted by Andrew Angelle (GitHub andrewangelle), 2026-12-12.',
+    limits: `The 'iso-8859-1' label of TextDecoder decodes windows-1252, which differs from ISO-8859-1 for the bytes 80 to 9F; the law means that decoder. Owns ${OWNS_NOTE}; only the decoding of text is judged here.`,
+  },
+  owns: [
+    'packages/midi-to-json/src/utils/stringify.ts',
+    'packages/midi-to-json/src/utils/parse-meta-event.ts',
+  ],
+  histories: {
+    arbitrary: fc.array(rawTextArb, { minLength: 1, maxLength: 6 }),
+    runs: 100,
+    fixedSeeds: [1],
+    states: ['not UTF-8', 'UTF-8 beyond ASCII'],
+    constructed: [
+      {
+        name: 'a single A9 byte',
+        enters: ['not UTF-8'],
+        build: (texts: Array<RawText>): Array<RawText> => [{ type: 1, bytes: [0xa9] }, ...texts.slice(0, 5)],
+      },
+      {
+        name: '© in UTF-8',
+        enters: ['UTF-8 beyond ASCII'],
+        build: (texts: Array<RawText>): Array<RawText> => [{ type: 1, bytes: [0xc2, 0xa9] }, ...texts.slice(0, 5)],
+      },
+    ],
+  },
+  model: (texts) => ({
+    division: 96,
+    format: 0,
+    tracks: [texts.map(({ type, bytes }) => ({ delta: 0, ...TEXT_TYPES[type][1](textOf(bytes)) }))],
+  }),
+  reached: (texts) => [
+    ...(texts.some(({ bytes }) => !isUtf8(bytes)) ? ['not UTF-8'] : []),
+    ...(texts.some(({ bytes }) => isUtf8(bytes) && bytes.some((b) => b > 0x7f)) ? ['UTF-8 beyond ASCII'] : []),
+  ],
+  driver: (texts, observe) => read(rawTextFile(texts), observe),
+  check: (_texts, trace, expected): Verdict =>
+    differs('file', 'latin-1 text', seen(trace, 'file') ?? { threw: seen(trace, 'error') }, expected) ?? pass,
+  calibrations: [
+    {
+      name: 'A9 read as UTF-8',
+      law: 'latin-1 text',
+      history: { constructed: 'a single A9 byte' },
+      corrupt: (trace) =>
+        trace.map((o) => {
+          if (o.checkpoint !== 'file') return o;
+          const file = structuredClone(o.value) as { tracks: Array<Array<Record<string, unknown>>> };
+          file.tracks[0][0].copyrightNotice = '\uFFFD';
+          return { ...o, value: file };
+        }),
+    },
+  ],
+});
+
+// ---- not a midi file -------------------------------------------------------
+
+// The ways a byte string is not a MIDI file, each made from a valid file.
+const NOT_MIDI = ['fewer than 14 bytes', 'not MThd', 'header length below 6', 'unusable status byte'] as const;
+// Status bytes the reader cannot use: F1 to F6, F8 to FE (F0, F7, and FF
+// start sysex, escape, and meta events), and data bytes with no status before.
+const UNUSABLE_STATUS = [
+  ...[0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe],
+  ...Array.from({ length: 128 }, (_, b) => b),
+];
+
+type NotMidi = { song: Song; variant: number; n: number; chars: string };
+
+const printable = fc.integer({ min: 0x20, max: 0x7e }).map(
+  (code) => String.fromCharCode(code),
+  (char) => {
+    if (typeof char !== 'string' || char.length !== 1) throw new Error('not a character');
+    return char.charCodeAt(0);
+  },
+);
+const hex = (byte: number) => byte.toString(16).toUpperCase().padStart(2, '0');
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function notMidi(h: NotMidi): { bytes: Bytes; kind: (typeof NOT_MIDI)[number]; names: Array<string> } {
+  const file = bytesOf(h.song);
+  const kind = NOT_MIDI[h.variant % NOT_MIDI.length];
+  switch (kind) {
+    case 'fewer than 14 bytes': {
+      const length = h.n % 14;
+      return { bytes: file.slice(0, length), kind, names: [`\\b${length}\\b`] };
+    }
+    case 'not MThd': {
+      const chars = h.chars === 'MThd' ? 'MThe' : h.chars;
+      const bytes = [...[...chars].map((c) => c.charCodeAt(0)), ...file.slice(4)];
+      return { bytes, kind, names: [literal(`Unexpected characters "${chars}" found instead of "MThd"`)] };
+    }
+    case 'header length below 6': {
+      const length = h.n % 6;
+      return { bytes: [...file.slice(0, 7), length, ...file.slice(8)], kind, names: [literal(`length of ${length}`)] };
+    }
+    case 'unusable status byte': {
+      const byte = UNUSABLE_STATUS[h.n % UNUSABLE_STATUS.length];
+      const tracks = h.song.tracks.length;
+      // The first track starts with the byte, where no status came before.
+      const bytes = [
+        ...header(h.song.format, Math.max(tracks, 1), h.song.division),
+        ...chunk('MTrk', [0x00, byte, 0x00, 0x00]),
+        ...h.song.tracks.slice(1).flatMap((steps) => track(steps.map((s) => s.event), steps.map((s) => s.running))),
+      ];
+      return { bytes, kind, names: [literal(`"${hex(byte)}"`)] };
+    }
+  }
+}
+
+oracleProperty({
+  id: 'not a midi file',
+  law: {
+    statement:
+      'For every byte string that is not a MIDI file (fewer than 14 bytes, not starting with "MThd", a header length below 6, or an event whose status byte the reader cannot use: F1 to F6, F8 to FE, or a data byte with no status before it), midiToJson throws an Error naming what it found: the number of bytes, the four characters as "Unexpected characters "…" found instead of "MThd"", the length, or the byte in hex in quotes.',
+    authority:
+      'packages/midi-to-json/src/index.spec.ts:16 (\'Unexpected characters "{\\n  " found instead of "MThd"\'). Decision by Andrew Angelle (GitHub andrewangelle), 2026-12-12: midiToJson throws an Error naming what it found for input that is not a MIDI file.',
+    limits: `The four characters are printable ASCII. Wrong chunk lengths and truncated events are not generated. Owns ${OWNS_NOTE}.`,
+  },
+  owns: [
+    'packages/midi-to-json/src/index.ts',
+    'packages/midi-to-json/src/utils/parse-header-chunk.ts',
+    'packages/midi-to-json/src/utils/parse-event.ts',
+    'packages/midi-to-json/src/utils/parse-midi-event.ts',
+  ],
+  histories: {
+    arbitrary: fc.record({
+      song: fc.record(songShape),
+      variant: fc.nat({ max: NOT_MIDI.length - 1 }),
+      n: fc.nat({ max: 1000 }),
+      chars: fc.tuple(printable, printable, printable, printable).map(
+        (chars) => chars.join(''),
+        (text) => {
+          const chars = [...(text as string)];
+          if (chars.length !== 4) throw new Error('not four characters');
+          return chars as [string, string, string, string];
+        },
+      ),
+    }),
+    runs: 100,
+    fixedSeeds: [1],
+    states: [...NOT_MIDI, 'data byte with no status'],
+    constructed: [
+      ...NOT_MIDI.map((kind, variant) => ({
+        name: kind,
+        enters: [kind],
+        // n = 1 picks F2 among the status bytes.
+        build: (h: NotMidi): NotMidi => ({ ...h, variant, n: 1 }),
+      })),
+      {
+        name: 'data byte with no status',
+        enters: ['unusable status byte', 'data byte with no status'],
+        build: (h: NotMidi): NotMidi => ({ ...h, variant: 3, n: 13 + 0x3c }),
+      },
+    ],
+  },
+  resolve: (h: NotMidi) => notMidi(h),
+  model: (plan) => ({ isError: true, names: plan.names }),
+  reached: (plan) => [
+    plan.kind,
+    ...(plan.kind === 'unusable status byte' && plan.names[0].startsWith('"') && /"[0-7][0-9A-F]"/.test(plan.names[0])
+      ? ['data byte with no status']
+      : []),
+  ],
+  driver: (plan, observe) => {
+    try {
+      observe('file', midiToJson(new Uint8Array(plan.bytes).buffer));
+    } catch (error) {
+      observe('error', { isError: error instanceof Error, message: error instanceof Error ? error.message : String(error) });
+    }
+  },
+  check: (_plan, trace, expected): Verdict => {
+    const error = seen(trace, 'error') as { isError: boolean; message: string } | undefined;
+    if (error === undefined)
+      return violation('error', 'midiToJson returned instead of throwing', 'not a midi file', { actual: seen(trace, 'file'), expected });
+    if (!error.isError) return violation('error', 'midiToJson threw something that is not an Error', 'not a midi file', { actual: error, expected });
+    const missing = expected.names.filter((pattern) => !new RegExp(pattern).test(error.message));
+    return missing.length === 0
+      ? pass
+      : violation('error', `the message does not name ${missing.join(' or ')}`, 'not a midi file', { actual: error.message, expected });
+  },
+  calibrations: [
+    {
+      name: 'the upper nibble in place of the byte',
+      law: 'not a midi file',
+      history: { constructed: 'unusable status byte' },
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error' ? { ...o, value: { isError: true, message: 'Cannot parse a midi event with a type of "0F"' } } : o,
+        ),
     },
   ],
 });

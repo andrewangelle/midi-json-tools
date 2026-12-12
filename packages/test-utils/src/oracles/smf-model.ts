@@ -129,6 +129,19 @@ const FRAME_RATE_BITS: Record<number, number> = {
  * Every event kind. `unknownText` (keyed by `metaTypeByte`) comes before
  * `text`, because its JSON also has a `text` key.
  */
+/**
+ * The meta event types that have their own kind. A meta event of any other
+ * type is `unknownMeta`, which keeps its type and its bytes (SMF 1.0:
+ * readers ignore meta events they do not know; this library keeps them).
+ */
+const KNOWN_META_TYPES = [
+  0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d,
+  0x0e, 0x0f, 0x20, 0x21, 0x2f, 0x51, 0x54, 0x58, 0x59, 0x7f,
+];
+export const UNKNOWN_META_TYPES = Array.from({ length: 256 }, (_, type) => type)
+  .filter((type) => !KNOWN_META_TYPES.includes(type))
+  .map((type) => type.toString(16).toUpperCase().padStart(2, '0'));
+
 export const KINDS: ReadonlyArray<Kind> = [
   channelKind('noteOff', 0x80, ['noteNumber', 'velocity']),
   channelKind('noteOn', 0x90, ['noteNumber', 'velocity']),
@@ -265,6 +278,18 @@ export const KINDS: ReadonlyArray<Kind> = [
     [{ path: 'sequencerSpecificData', type: 'hex' }],
     (event) => fromHex(get(event, 'sequencerSpecificData') as string),
   ),
+  {
+    key: 'unknownMeta',
+    fields: [
+      { path: 'unknownMeta.type', type: 'oneOf', values: UNKNOWN_META_TYPES },
+      { path: 'unknownMeta.data', type: 'hex' },
+    ],
+    bytes: (event) =>
+      meta(
+        Number.parseInt(get(event, 'unknownMeta.type') as string, 16),
+        fromHex(get(event, 'unknownMeta.data') as string),
+      ),
+  },
 ];
 
 export const kindOf = (event: Event): Kind | undefined =>
@@ -340,7 +365,9 @@ export const fileBytes = (file: File): Bytes => [
 /** The JSON `midiToJson` owes for an event: a note-on with velocity 0 reads as a note-off. */
 export function parsed(event: Event): Event {
   const noteOn = (event as { noteOn?: { velocity: number } }).noteOn;
-  if (noteOn === undefined || noteOn.velocity !== 0) return event;
+  if (noteOn === undefined || noteOn.velocity !== 0) {
+    return event;
+  }
   const { noteOn: _noteOn, ...rest } = event as Record<string, unknown>;
   return { ...rest, noteOff: noteOn } as unknown as Event;
 }
@@ -361,8 +388,9 @@ const hexArb = (hexCase: HexCase) => {
     .map(
       (pairs) => pairs.map(([a, b]) => a + b).join(''),
       (hex) => {
-        if (typeof hex !== 'string' || hex.length % 2 !== 0)
+        if (typeof hex !== 'string' || hex.length % 2 !== 0) {
           throw new Error('not a hex payload');
+        }
         return (hex.match(/../g) ?? []).map(
           (pair) => [pair[0], pair[1]] as [string, string],
         );
@@ -384,8 +412,9 @@ const fieldArb = (field: Field, hexCase: HexCase): fc.Arbitrary<unknown> => {
         (exponent) => 2 ** exponent,
         (value) => {
           const exponent = Math.log2(value as number);
-          if (!Number.isInteger(exponent))
+          if (!Number.isInteger(exponent)) {
             throw new Error('not a power of two');
+          }
           return exponent;
         },
       );

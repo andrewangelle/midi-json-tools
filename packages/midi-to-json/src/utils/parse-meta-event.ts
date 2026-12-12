@@ -17,6 +17,7 @@ import type {
   MidiTextEvent,
   MidiTimeSignatureEvent,
   MidiTrackNameEvent,
+  MidiUnknownMetaEvent,
   MidiUnknownTextEvent,
 } from '@midi-json-tools/types';
 import { hexify } from '~/utils/hexify';
@@ -159,9 +160,13 @@ export function parseMetaEvent(
       sequencerSpecificData: hexify(dataView, nextOffset, length),
     };
   } else {
-    throw new Error(
-      `Cannot parse a meta event with a type of "${hexifyNumber(metaTypeByte)}"`,
-    );
+    // A meta event of a type with no event type of its own keeps its bytes.
+    event = <MidiUnknownMetaEvent>{
+      unknownMeta: {
+        type: hexifyNumber(metaTypeByte),
+        data: hexify(dataView, nextOffset, length),
+      },
+    };
   }
 
   return {

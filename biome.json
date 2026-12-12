@@ -31,6 +31,10 @@
     "rules": {
       "recommended": true,
       "style": {
+        "useBlockStatements": {
+          "level": "error",
+          "fix": "safe"
+        },
         "noParameterAssign": "off",
         "useAsConstAssertion": "error",
         "useDefaultParameterLast": "error",
