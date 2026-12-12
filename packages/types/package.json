@@ -22,7 +22,7 @@
   ],
   "scripts": {
     "build": "pnpm exec tsdown",
-    "test:types": "tsgo --noEmit"
+    "test:types": "tsc --noEmit"
   },
   "dependencies": {},
   "packageManager": "pnpm@9.15.5"
