@@ -7,7 +7,7 @@
       "outputs": ["dist/**"]
     },
     "test:types": {
-      "dependsOn": ["^build", "build"]
+      "dependsOn": ["^build"]
     },
     "test:oracles": {
       "cache": false
