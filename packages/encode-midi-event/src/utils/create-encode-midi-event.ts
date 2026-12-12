@@ -7,6 +7,7 @@ import {
   isMidiCuePointEvent,
   isMidiDeviceNameEvent,
   isMidiEndOfTrackEvent,
+  isMidiEscapeEvent,
   isMidiInstrumentNameEvent,
   isMidiKeyPressureEvent,
   isMidiKeySignatureEvent,
@@ -27,6 +28,7 @@ import {
   isMidiTrackNameEvent,
   isMidiUnknownTextEvent,
 } from '@midi-json-tools/types';
+import { hexBytes, integer, invalidValue } from '~/utils/validate';
 
 /**
  * @name createEncodeMidiEvent
@@ -38,37 +40,64 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
   joinArrayBuffers,
   writeVariableLengthQuantity,
 ) => {
+  // Bytes of an event, each checked against the values its bits hold.
+  const encodeBytes = (bytes: ArrayLike<number>) => {
+    const { arrayBuffer, dataView } = createArrayBufferWithDataView(
+      bytes.length,
+    );
+
+    for (let i = 0; i < bytes.length; i += 1) {
+      dataView.setUint8(i, bytes[i]);
+    }
+
+    return arrayBuffer;
+  };
+
+  // A channel message: its status nibble with the channel, then its data bytes.
+  const encodeChannelMessage = (
+    status: number,
+    channel: unknown,
+    data: ReadonlyArray<[unknown, string]>,
+  ) =>
+    encodeBytes([
+      status | integer(channel, 'channel', 0, 15),
+      ...data.map(([value, path]) => integer(value, path, 0, 0x7f)),
+    ]);
+
+  // An event whose length precedes its bytes: a sysex (F0) or escape (F7)
+  // event, or a meta event (FF and its metaTypeByte).
+  const encodeWithLength = (prefix: ReadonlyArray<number>, data: Uint8Array) =>
+    joinArrayBuffers([
+      encodeBytes(prefix),
+      writeVariableLengthQuantity(data.length),
+      <ArrayBuffer>data.buffer,
+    ]);
+
+  const encodeMetaEvent = (metaTypeByte: number, data: ArrayLike<number>) =>
+    encodeWithLength([0xff, metaTypeByte], Uint8Array.from(data));
+
   return (event) => {
+    if (typeof event !== 'object' || event === null || Array.isArray(event)) {
+      throw new Error('Unencodable event.');
+    }
+
     if (isMidiChannelPrefixEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(4);
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x20.
-      dataView.setUint8(1, 0x20);
-      dataView.setUint8(2, 1);
-      dataView.setUint8(3, event.channelPrefix);
-
-      return arrayBuffer;
+      return encodeMetaEvent(0x20, [
+        integer(event.channelPrefix, 'channelPrefix', 0, 0xff),
+      ]);
     }
 
     if (isMidiChannelPressureEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(2);
-
-      dataView.setUint8(0, 0xd0 | (event.channel & 0xf));
-      dataView.setUint8(1, event.channelPressure.pressure);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0xd0, event.channel, [
+        [event.channelPressure?.pressure, 'channelPressure.pressure'],
+      ]);
     }
 
     if (isMidiControlChangeEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
-
-      dataView.setUint8(0, 0xb0 | (event.channel & 0xf));
-      dataView.setUint8(1, event.controlChange.type);
-      dataView.setUint8(2, event.controlChange.value);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0xb0, event.channel, [
+        [event.controlChange?.type, 'controlChange.type'],
+        [event.controlChange?.value, 'controlChange.value'],
+      ]);
     }
 
     if (isMidiCopyrightNoticeEvent(event)) {
@@ -84,15 +113,7 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
     }
 
     if (isMidiEndOfTrackEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x2F.
-      dataView.setUint8(1, 0x2f);
-      dataView.setUint8(2, 0);
-
-      return arrayBuffer;
+      return encodeMetaEvent(0x2f, []);
     }
 
     if (isMidiInstrumentNameEvent(event)) {
@@ -100,27 +121,19 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
     }
 
     if (isMidiKeyPressureEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
-
-      dataView.setUint8(0, 0xa0 | (event.channel & 0xf));
-      dataView.setUint8(1, event.keyPressure.noteNumber);
-      dataView.setUint8(2, event.keyPressure.pressure);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0xa0, event.channel, [
+        [event.keyPressure?.noteNumber, 'keyPressure.noteNumber'],
+        [event.keyPressure?.pressure, 'keyPressure.pressure'],
+      ]);
     }
 
     if (isMidiKeySignatureEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(5);
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x59.
-      dataView.setUint8(1, 0x59);
-      dataView.setUint8(2, 2);
-      dataView.setUint8(3, event.keySignature.key);
-      dataView.setUint8(4, event.keySignature.scale);
-
-      return arrayBuffer;
+      // Key and scale are signed bytes: -7 is seven flats.
+      return encodeMetaEvent(0x59, [
+        integer(event.keySignature?.key, 'keySignature.key', -128, 127) & 0xff,
+        integer(event.keySignature.scale, 'keySignature.scale', -128, 127) &
+          0xff,
+      ]);
     }
 
     if (isMidiLyricEvent(event)) {
@@ -132,55 +145,39 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
     }
 
     if (isMidiMidiPortEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(4);
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x21.
-      dataView.setUint8(1, 0x21);
-      dataView.setUint8(2, 1);
-      dataView.setUint8(3, event.midiPort);
-
-      return arrayBuffer;
+      return encodeMetaEvent(0x21, [
+        integer(event.midiPort, 'midiPort', 0, 0xff),
+      ]);
     }
 
     if (isMidiNoteOffEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
-
-      dataView.setUint8(0, 0x80 | (event.channel & 0xf));
-      dataView.setUint8(1, event.noteOff.noteNumber);
-      dataView.setUint8(2, event.noteOff.velocity);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0x80, event.channel, [
+        [event.noteOff?.noteNumber, 'noteOff.noteNumber'],
+        [event.noteOff?.velocity, 'noteOff.velocity'],
+      ]);
     }
 
     if (isMidiNoteOnEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
-
-      dataView.setUint8(0, 0x90 | (event.channel & 0xf));
-      dataView.setUint8(1, event.noteOn.noteNumber);
-      dataView.setUint8(2, event.noteOn.velocity);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0x90, event.channel, [
+        [event.noteOn?.noteNumber, 'noteOn.noteNumber'],
+        [event.noteOn?.velocity, 'noteOn.velocity'],
+      ]);
     }
 
     if (isMidiPitchBendEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(3);
+      // Fourteen bits, least significant seven first.
+      const pitchBend = integer(event.pitchBend, 'pitchBend', 0, 0x3fff);
 
-      dataView.setUint8(0, 0xe0 | (event.channel & 0xf));
-      dataView.setUint8(1, event.pitchBend & 0x7f);
-      dataView.setUint8(2, event.pitchBend >> 7);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0xe0, event.channel, [
+        [pitchBend & 0x7f, 'pitchBend'],
+        [pitchBend >> 7, 'pitchBend'],
+      ]);
     }
 
     if (isMidiProgramChangeEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(2);
-
-      dataView.setUint8(0, 0xc0 | (event.channel & 0xf));
-      dataView.setUint8(1, event.programChange.programNumber);
-
-      return arrayBuffer;
+      return encodeChannelMessage(0xc0, event.channel, [
+        [event.programChange?.programNumber, 'programChange.programNumber'],
+      ]);
     }
 
     if (isMidiProgramNameEvent(event)) {
@@ -188,137 +185,91 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
     }
 
     if (isMidiSequencerSpecificEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(2);
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x7F.
-      dataView.setUint8(1, 0x7f);
-
-      const sequencerSpecificDataLength =
-        event.sequencerSpecificData.length / 2;
-
-      const sequencerSpecificDataLengthArrayBuffer =
-        writeVariableLengthQuantity(sequencerSpecificDataLength);
-
-      const {
-        arrayBuffer: sequencerSpecificDataArrayBuffer,
-        dataView: sequencerSpecificDataDataView,
-      } = createArrayBufferWithDataView(sequencerSpecificDataLength);
-
-      for (let i = 0; i < event.sequencerSpecificData.length; i += 2) {
-        sequencerSpecificDataDataView.setUint8(
-          i / 2,
-          Number.parseInt(event.sequencerSpecificData.slice(i, i + 2), 16),
-        );
-      }
-
-      return joinArrayBuffers([
-        arrayBuffer,
-        sequencerSpecificDataLengthArrayBuffer,
-        sequencerSpecificDataArrayBuffer,
-      ]);
+      return encodeMetaEvent(
+        0x7f,
+        hexBytes(event.sequencerSpecificData, 'sequencerSpecificData'),
+      );
     }
 
     if (isMidiSetTempoEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(6);
+      const microsecondsPerQuarter = integer(
+        event.setTempo?.microsecondsPerQuarter,
+        'setTempo.microsecondsPerQuarter',
+        0,
+        0xffffff,
+      );
 
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x51.
-      dataView.setUint8(1, 0x51);
-      dataView.setUint8(2, 3);
-      dataView.setUint8(3, event.setTempo.microsecondsPerQuarter >> 16);
-      dataView.setUint8(4, event.setTempo.microsecondsPerQuarter >> 8);
-      dataView.setUint8(5, event.setTempo.microsecondsPerQuarter);
-
-      return arrayBuffer;
-    }
-
-    if (isMidiSmpteOffsetEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(8);
-
-      let frameRateByte: number;
-
-      if (event.smpteOffset.frameRate === 24) {
-        frameRateByte = 0x00;
-      } else if (event.smpteOffset.frameRate === 25) {
-        frameRateByte = 0x20;
-      } else if (event.smpteOffset.frameRate === 29) {
-        frameRateByte = 0x40;
-      } else if (event.smpteOffset.frameRate === 30) {
-        frameRateByte = 0x60;
-      } else {
-        throw new Error(); // @todo
-      }
-
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x54.
-      dataView.setUint8(1, 0x54);
-      dataView.setUint8(2, 5);
-      dataView.setUint8(3, event.smpteOffset.hour | frameRateByte);
-      dataView.setUint8(4, event.smpteOffset.minutes);
-      dataView.setUint8(5, event.smpteOffset.seconds);
-      dataView.setUint8(6, event.smpteOffset.frame);
-      dataView.setUint8(7, event.smpteOffset.subFrame);
-
-      return arrayBuffer;
-    }
-
-    if (isMidiSysexEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(1);
-
-      // Write an eventTypeByte with a value of 0xF0.
-      dataView.setUint8(0, 0xf0);
-
-      const sysexLength = event.sysex.length / 2;
-
-      const sysexLengthArrayBuffer = writeVariableLengthQuantity(sysexLength);
-
-      const { arrayBuffer: sysexArrayBuffer, dataView: sysexDataView } =
-        createArrayBufferWithDataView(sysexLength);
-
-      for (let i = 0; i < event.sysex.length; i += 2) {
-        sysexDataView.setUint8(
-          i / 2,
-          Number.parseInt(event.sysex.slice(i, i + 2), 16),
-        );
-      }
-
-      return joinArrayBuffers([
-        arrayBuffer,
-        sysexLengthArrayBuffer,
-        sysexArrayBuffer,
+      return encodeMetaEvent(0x51, [
+        microsecondsPerQuarter >> 16,
+        (microsecondsPerQuarter >> 8) & 0xff,
+        microsecondsPerQuarter & 0xff,
       ]);
     }
 
-    if (isMidiTimeSignatureEvent(event)) {
-      const { arrayBuffer, dataView } = createArrayBufferWithDataView(7);
+    if (isMidiSmpteOffsetEvent(event)) {
+      const frameRate = event.smpteOffset?.frameRate;
+      const frameRateBits = FRAME_RATE_BITS.get(frameRate);
 
-      let denominator = event.timeSignature.denominator;
-
-      let counter = 0;
-
-      while (denominator > 1) {
-        denominator /= 2;
-        counter += 1;
+      if (frameRateBits === undefined) {
+        invalidValue('smpteOffset.frameRate', frameRate);
       }
 
-      // Write an eventTypeByte with a value of 0xFF.
-      dataView.setUint8(0, 0xff);
-      // Write a metaTypeByte with a value of 0x58.
-      dataView.setUint8(1, 0x58);
-      dataView.setUint8(2, 4);
-      dataView.setUint8(3, event.timeSignature.numerator);
-      dataView.setUint8(4, counter);
-      dataView.setUint8(5, event.timeSignature.metronome);
-      dataView.setUint8(6, event.timeSignature.thirtyseconds);
+      // The frame rate shares the hour's byte, in its top bits.
+      return encodeMetaEvent(0x54, [
+        frameRateBits |
+          integer(event.smpteOffset.hour, 'smpteOffset.hour', 0, 0x1f),
+        ...(['minutes', 'seconds', 'frame', 'subFrame'] as const).map((key) =>
+          integer(event.smpteOffset[key], `smpteOffset.${key}`, 0, 0xff),
+        ),
+      ]);
+    }
 
-      return arrayBuffer;
+    if (isMidiSysexEvent(event)) {
+      return encodeWithLength([0xf0], hexBytes(event.sysex, 'sysex'));
+    }
+
+    if (isMidiEscapeEvent(event)) {
+      return encodeWithLength([0xf7], hexBytes(event.escape, 'escape'));
+    }
+
+    if (isMidiTimeSignatureEvent(event)) {
+      // The file stores the denominator as its power of two.
+      const denominator = event.timeSignature?.denominator;
+      const exponent =
+        typeof denominator === 'number' ? Math.log2(denominator) : Number.NaN;
+
+      if (!Number.isInteger(exponent) || exponent < 0 || exponent > 0xff) {
+        invalidValue('timeSignature.denominator', denominator);
+      }
+
+      return encodeMetaEvent(0x58, [
+        integer(
+          event.timeSignature.numerator,
+          'timeSignature.numerator',
+          0,
+          0xff,
+        ),
+        exponent,
+        integer(
+          event.timeSignature.metronome,
+          'timeSignature.metronome',
+          0,
+          0xff,
+        ),
+        integer(
+          event.timeSignature.thirtyseconds,
+          'timeSignature.thirtyseconds',
+          0,
+          0xff,
+        ),
+      ]);
     }
 
     if (isMidiUnknownTextEvent(event)) {
+      if (!UNKNOWN_TEXT_META_TYPE_BYTES.includes(event.metaTypeByte)) {
+        invalidValue('metaTypeByte', event.metaTypeByte);
+      }
+
       return encodeMidiMetaEventWithText(
         event,
         Number.parseInt(event.metaTypeByte, 16),
@@ -334,8 +285,22 @@ export const createEncodeMidiEvent: EncodeMidiEventFactory = (
       return encodeMidiMetaEventWithText(event, 0x03, 'trackName');
     }
 
-    throw new Error(
-      `Unencodable event with a delta of "${(<{ delta: number }>event).delta}".`,
-    );
+    throw new Error('Unencodable event.');
   };
 };
+
+const FRAME_RATE_BITS = new Map<unknown, number>([
+  [24, 0x00],
+  [25, 0x20],
+  [29, 0x40],
+  [30, 0x60],
+]);
+
+const UNKNOWN_TEXT_META_TYPE_BYTES: ReadonlyArray<unknown> = [
+  '0A',
+  '0B',
+  '0C',
+  '0D',
+  '0E',
+  '0F',
+];
