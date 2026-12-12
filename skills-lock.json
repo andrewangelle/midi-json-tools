@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "turborepo": {
+      "commit": "09b81052ce6faba7e6a9cbf1ac46f581646b0d15",
+      "computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4",
+      "skillPath": "skills/turborepo/SKILL.md",
+      "source": "vercel/turborepo",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
