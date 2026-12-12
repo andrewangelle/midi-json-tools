@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "build": "pnpm exec tsdown && node scripts/copy-fixtures.mjs",
-    "test:types": "tsgo --noEmit"
+    "test:types": "tsc --noEmit"
   },
   "devDependencies": {
     "@midi-json-tools/types": "workspace:*"
