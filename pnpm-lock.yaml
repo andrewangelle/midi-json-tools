@@ -81,6 +81,9 @@ importers:
         specifier: workspace:*
         version: link:../types
     devDependencies:
+      '@midi-json-tools/midi-to-json':
+        specifier: workspace:*
+        version: link:../midi-to-json
       '@midi-json-tools/test-utils':
         specifier: workspace:*
         version: link:../test-utils
