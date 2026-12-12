@@ -1,5 +1,21 @@
 # @midi-json-tools/midi-to-json
 
+## 2.2.0
+
+### Minor Changes
+
+- 63fc2f3: Support F7 (escape) events, such as split sysex packets. They read and write as `{ delta, escape: '<hex>' }`, with a new `MidiEscapeEvent` type and `isMidiEscapeEvent` guard.
+- 63fc2f3: Meta events of a type with no event type of its own (such as sequence number, FF 00) no longer throw. They read and write as `{ delta, unknownMeta: { type: '<hex>', data: '<hex>' } }`, with a new `MidiUnknownMetaEvent` type and `isMidiUnknownMetaEvent` guard.
+
+### Patch Changes
+
+- 63fc2f3: Text containing a replacement character (U+FFFD) is no longer garbled. The Latin-1 fallback for older files now applies only when a text event's bytes are not valid UTF-8.
+- 63fc2f3: Files with chunks of unknown type (such as XF karaoke chunks) or a header longer than 6 bytes are no longer rejected. Unknown chunks are skipped and the header's length is honored, as the Standard MIDI File spec requires.
+- 63fc2f3: The error for an event with an unusable status byte now names the byte it found, for example `Cannot parse a midi event with a status byte of "F3"`.
+- Updated dependencies [63fc2f3]
+- Updated dependencies [63fc2f3]
+  - @midi-json-tools/types@1.1.0
+
 ## 2.1.0
 
 ### Minor Changes

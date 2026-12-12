@@ -1,5 +1,12 @@
 # @midi-json-tools/types
 
+## 1.1.0
+
+### Minor Changes
+
+- 63fc2f3: Support F7 (escape) events, such as split sysex packets. They read and write as `{ delta, escape: '<hex>' }`, with a new `MidiEscapeEvent` type and `isMidiEscapeEvent` guard.
+- 63fc2f3: Meta events of a type with no event type of its own (such as sequence number, FF 00) no longer throw. They read and write as `{ delta, unknownMeta: { type: '<hex>', data: '<hex>' } }`, with a new `MidiUnknownMetaEvent` type and `isMidiUnknownMetaEvent` guard.
+
 ## 1.0.0
 
 ### Major Changes

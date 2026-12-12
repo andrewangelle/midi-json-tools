@@ -1,5 +1,21 @@
 # @midi-json-tools/json-to-midi
 
+## 2.2.0
+
+### Minor Changes
+
+- 63fc2f3: Support F7 (escape) events, such as split sysex packets. They read and write as `{ delta, escape: '<hex>' }`, with a new `MidiEscapeEvent` type and `isMidiEscapeEvent` guard.
+- 63fc2f3: Meta events of a type with no event type of its own (such as sequence number, FF 00) no longer throw. They read and write as `{ delta, unknownMeta: { type: '<hex>', data: '<hex>' } }`, with a new `MidiUnknownMetaEvent` type and `isMidiUnknownMetaEvent` guard.
+- 63fc2f3: Values that a MIDI file cannot hold (a note number above 127, a channel above 15, a fraction, a missing field, and so on) now throw instead of being written as corrupt bytes. Errors name the event's position, the field, and the value, for example `Cannot encode the event at index 3 of the track at index 2. Invalid value 200 for "noteOn.noteNumber".`, and an entry that is not an event says `Unencodable event.` Any input that is not a MIDI file object now throws `The given JSON object seems to be invalid.`
+
+### Patch Changes
+
+- Updated dependencies [63fc2f3]
+- Updated dependencies [63fc2f3]
+- Updated dependencies [63fc2f3]
+  - @midi-json-tools/types@1.1.0
+  - @midi-json-tools/encode-midi-event@3.1.0
+
 ## 2.1.0
 
 ### Minor Changes
