@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "~/*": ["./src/*"],
-      "~test/*": ["./test/*"]
+      "~test/*": ["./test/*"],
+      "@midi-json-tools/json-to-midi": ["./src/index.ts"]
     }
   },
   "include": ["src", "test", "oracles"]
