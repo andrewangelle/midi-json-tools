@@ -1,3 +1,6 @@
+const utf8 = new TextDecoder('utf-8', { fatal: true });
+const latin1 = new TextDecoder('iso-8859-1');
+
 /**
  * @name stringify
  * @description This function turns a part of a given ArrayBuffer into a String.
@@ -13,15 +16,13 @@ export function stringify(
 ): string {
   const byteOffset = offset + dataView.byteOffset;
   const raw = new Uint8Array(dataView.buffer, byteOffset, length);
-  const decoder = new TextDecoder('utf-8');
-  const result = decoder.decode(raw);
 
-  // Check for replacement characters that indicate invalid UTF-8 sequences and fallback to iso-8859-1 (latin-1) encoding
+  // Bytes that are not valid UTF-8 fall back to iso-8859-1 (latin-1) encoding.
   // This could happen with older MIDI files (e.g., copyright symbol © as single byte 0xA9).
-  if (result.includes('\uFFFD')) {
-    const fallbackDecoder = new TextDecoder('iso-8859-1');
-    return fallbackDecoder.decode(raw);
+  // A valid UTF-8 replacement character (U+FFFD) is text like any other.
+  try {
+    return utf8.decode(raw);
+  } catch {
+    return latin1.decode(raw);
   }
-
-  return result;
 }
