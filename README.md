@@ -8,15 +8,12 @@ These packages and the majority of their code originate from [midi-json-parser](
 ###  Packages
 ##### @midi-json-tools/midi-to-json
 [![npm version](https://badge.fury.io/js/@midi-json-tools%2Fmidi-to-json.svg)](https://www.npmjs.com/package/@midi-json-tools/midi-to-json) 
-[![@midi-json-tools/midi-to-json](https://jsr-badge.deno.dev/@midi-json-tools/midi-to-json/stable.svg?label=jsr-package)](https://jsr.io/@midi-json-tools/midi-to-json)
 
 ##### @midi-json-tools/json-to-midi 
 [![npm version](https://badge.fury.io/js/@midi-json-tools%2Fjson-to-midi.svg)](https://www.npmjs.com/package/@midi-json-tools/json-to-midi)
-[![@midi-json-tools/json-to-midi](https://jsr-badge.deno.dev/@midi-json-tools/json-to-midi/stable.svg?label=jsr-package)](https://jsr.io/@midi-json-tools/json-to-midi)
 
 ##### @midi-json-tools/encode-midi-event
 [![npm version](https://badge.fury.io/js/@midi-json-tools%2Fjson-midi-message-encoder.svg)](https://www.npmjs.com/package/@midi-json-tools/encode-midi-event)
-[![@midi-json-tools/encode-midi-event](https://jsr-badge.deno.dev/@midi-json-tools/encode-midi-event/stable.svg?label=jsr-package)](https://jsr.io/@midi-json-tools/encode-midi-event)
 
 ## Getting Started 
 

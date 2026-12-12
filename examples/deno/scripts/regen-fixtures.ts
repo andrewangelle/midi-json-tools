@@ -2,7 +2,7 @@
  * Rewrites `*.mid` next to each `*.json` under the test fixture trees using
  *
  * Run from repo root: `cd examples/deno && deno task regen-fixtures`
- * (needs network once to resolve JSR.)
+ * (needs network once to resolve npm packages.)
  */
 import { jsonToMidi } from '@midi-json-tools/json-to-midi';
 import { filenames as jsonToMidiNames } from '../test/json-to-midi/filenames.ts';

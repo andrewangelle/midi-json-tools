@@ -1,6 +1,5 @@
 # @midi-json-tools/encode-midi-event
 [![npm version](https://badge.fury.io/js/@midi-json-tools%2Fjson-midi-message-encoder.svg)](https://www.npmjs.com/package/@midi-json-tools/encode-midi-event)
-[![@midi-json-tools/encode-midi-event](https://jsr-badge.deno.dev/@midi-json-tools/encode-midi-event/stable.svg?label=jsr-package)](https://jsr.io/@midi-json-tools/encode-midi-event)
 
 
 This is a helper library used by [json-to-midi](https://www.npmjs.com/package/@midi-json-tools/json-to-midi). It handles encoding the individual events in a given track of a midi file
@@ -31,9 +30,9 @@ yarn add @midi-json-tools/encode-midi-event
 pnpm add @midi-json-tools/encode-midi-event
 ```
 
-*[JSR](https://jsr.io) / Deno*
+*Deno*
 ```typescript
-import * as jsonMidiMessageEncoder from 'jsr:@midi-json-tools/encode-midi-event'
+import * as jsonMidiMessageEncoder from 'npm:@midi-json-tools/encode-midi-event'
 ```
 
 *ESM.SH*

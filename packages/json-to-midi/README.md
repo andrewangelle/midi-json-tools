@@ -1,6 +1,5 @@
 # @midi-json-tools/json-to-midi
   [![npm version](https://badge.fury.io/js/@midi-json-tools%2Fjson-to-midi.svg)](https://www.npmjs.com/package/@midi-json-tools/json-to-midi)
-  [![@midi-json-tools/json-to-midi](https://jsr-badge.deno.dev/@midi-json-tools/json-to-midi/stable.svg?label=jsr-package)](https://jsr.io/@midi-json-tools/json-to-midi)
 
 Library to convert a JSON representation of a MIDI file to an encoded binary MIDI file.
 
@@ -26,9 +25,9 @@ yarn add @midi-json-tools/json-to-midi
 pnpm add @midi-json-tools/json-to-midi
 ```
 
-*[JSR](https://jsr.io) / Deno*
+*Deno*
 ```typescript
-import { jsonToMidi } from 'jsr:@midi-json-tools/json-to-midi'
+import { jsonToMidi } from 'npm:@midi-json-tools/json-to-midi'
 ```
 
 *ESM.SH*
@@ -116,7 +115,7 @@ const midiFile = jsonToMidi(example);
 Works with Deno as well
 
 ```typescript
-import { jsonToMidi } from "jsr:@midi-json-tools/json-to-midi";
+import { jsonToMidi } from "npm:@midi-json-tools/json-to-midi";
 
 const inputJSONFile = `./Example.json`;
 const jsonFile = await Deno.readFile(inputFile);

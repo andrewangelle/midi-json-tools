@@ -15,8 +15,7 @@
     "prepare": "husky",
     "pre-commit": "lint-staged",
     "ci:publish": "pnpm build && pnpm exec changeset publish",
-    "ci:version": "pnpm exec changeset version && node ./scripts/versionJSR.mjs && pnpm install && pnpm format",
-    "ci:publish:jsr": "cd ./packages/types && npx jsr publish && cd ../encode-midi-event && npx jsr publish && cd ../midi-to-json && npx jsr publish && cd ../json-to-midi && npx jsr publish",
+    "ci:version": "pnpm exec changeset version && pnpm install && pnpm format",
     "update:deno:lock": "cd ./examples/deno && deno install && cd ../../"
   },
   "husky": {
