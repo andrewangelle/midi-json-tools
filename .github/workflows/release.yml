@@ -20,6 +20,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write # The OIDC ID token is used for npm trusted publishing.
     outputs:
       published: ${{ steps.output_published.outputs.PUBLISHED }}
     steps:
@@ -84,7 +85,6 @@ jobs:
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Output Published Var
         id: output_published
