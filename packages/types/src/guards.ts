@@ -27,6 +27,7 @@ import type {
   MidiTextEvent,
   MidiTimeSignatureEvent,
   MidiTrackNameEvent,
+  MidiUnknownMetaEvent,
   MidiUnknownTextEvent,
 } from '~/types';
 
@@ -40,6 +41,18 @@ export function isMidiUnknownTextEvent(
   event: Partial<MidiEvent>,
 ): event is MidiUnknownTextEvent {
   return (<MidiUnknownTextEvent>event).metaTypeByte !== undefined;
+}
+
+/**
+ * type guard for a MidiUnknownMetaEvent object
+ * @name isMidiUnknownMetaEvent
+ * @param {Partial<MidiEvent>} event
+ * @returns {boolean}
+ */
+export function isMidiUnknownMetaEvent(
+  event: Partial<MidiEvent>,
+): event is MidiUnknownMetaEvent {
+  return (<MidiUnknownMetaEvent>event).unknownMeta !== undefined;
 }
 
 /**

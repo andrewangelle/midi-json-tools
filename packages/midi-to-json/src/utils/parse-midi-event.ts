@@ -26,14 +26,14 @@ export function parseMidiEvent(
   offset: number,
   lastStatusByte: null | number,
 ): { event: MidiEvent; offset: number } {
-  const sanitizedLastStatusByte =
-    (statusByte & 0x80) === 0 ? lastStatusByte : null;
-  const eventType =
-    (sanitizedLastStatusByte === null ? statusByte : sanitizedLastStatusByte) >>
-    4;
+  // A data byte in place of the status byte repeats the last status (running
+  // status), and is the event's first data byte.
+  const isRunningStatus = (statusByte & 0x80) === 0 && lastStatusByte !== null;
+  const status = isRunningStatus ? lastStatusByte : statusByte;
+  const eventType = status >> 4;
 
   let event: MidiStatusEvent;
-  let sanitizedOffset = sanitizedLastStatusByte === null ? offset : offset - 1;
+  let sanitizedOffset = isRunningStatus ? offset - 1 : offset;
 
   if (eventType === 0x08) {
     event = <MidiNoteOffEvent>{
@@ -109,13 +109,11 @@ export function parseMidiEvent(
     sanitizedOffset += 2;
   } else {
     throw new Error(
-      `Cannot parse a midi event with a type of "${hexifyNumber(eventType)}"`,
+      `Cannot parse a midi event with a status byte of "${hexifyNumber(status)}"`,
     );
   }
 
-  event.channel =
-    (sanitizedLastStatusByte === null ? statusByte : sanitizedLastStatusByte) &
-    0x0f;
+  event.channel = status & 0x0f;
 
   return { event, offset: sanitizedOffset };
 }
