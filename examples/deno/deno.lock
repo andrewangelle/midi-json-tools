@@ -1,11 +1,6 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@midi-json-tools/encode-midi-event@^3.0.0-next.5": "3.0.0-next.5",
-    "jsr:@midi-json-tools/json-to-midi@^2.0.2-next.5": "2.0.2-next.5",
-    "jsr:@midi-json-tools/midi-to-json@^2.0.2-next.5": "2.0.2-next.5",
-    "jsr:@midi-json-tools/types@^1.0.0-next.0": "1.0.0-next.5",
-    "jsr:@midi-json-tools/types@^1.0.0-next.5": "1.0.0-next.5",
     "jsr:@std/assert@0.226": "0.226.0",
     "jsr:@std/assert@^1.0.18": "1.0.19",
     "jsr:@std/cli@*": "0.224.5",
@@ -14,31 +9,11 @@
     "jsr:@std/fmt@^1.0.9": "1.0.9",
     "jsr:@std/internal@^1.0.12": "1.0.13",
     "jsr:@std/internal@^1.0.13": "1.0.13",
+    "npm:@midi-json-tools/json-to-midi@^2.2.0": "2.2.0",
+    "npm:@midi-json-tools/midi-to-json@^2.2.0": "2.2.0",
     "npm:@types/node@*": "24.2.0"
   },
   "jsr": {
-    "@midi-json-tools/encode-midi-event@3.0.0-next.5": {
-      "integrity": "c8daa0f129934837ef9a6f1d9333c01a412134b90c5b3aac0624384459b5d0d7",
-      "dependencies": [
-        "jsr:@midi-json-tools/types@^1.0.0-next.0"
-      ]
-    },
-    "@midi-json-tools/json-to-midi@2.0.2-next.5": {
-      "integrity": "e41c384a822ecdc1c15423f318566dcdee039f589774e0244de84594fbd23fbf",
-      "dependencies": [
-        "jsr:@midi-json-tools/encode-midi-event",
-        "jsr:@midi-json-tools/types@^1.0.0-next.5"
-      ]
-    },
-    "@midi-json-tools/midi-to-json@2.0.2-next.5": {
-      "integrity": "711111605d10f16a42fb719248e2aa7e494112d7334e6b3007d1b375c56128b6",
-      "dependencies": [
-        "jsr:@midi-json-tools/types@^1.0.0-next.0"
-      ]
-    },
-    "@midi-json-tools/types@1.0.0-next.5": {
-      "integrity": "0294e65db7616e971d7c0d1817008ce86445f053997e2761e0d8ffda82a847ef"
-    },
     "@std/assert@0.226.0": {
       "integrity": "0dfb5f7c7723c18cec118e080fec76ce15b4c31154b15ad2bd74822603ef75b3"
     },
@@ -88,6 +63,28 @@
     }
   },
   "npm": {
+    "@midi-json-tools/encode-midi-event@3.1.0": {
+      "integrity": "sha512-Jw9IKH35imaQdQc2ZFfWAQgrA/RSsbbIwWcWrFCAYd116hAdtTK1c1bf0o9repKjloOVs1w7/cTU7JajuUb0sA==",
+      "dependencies": [
+        "@midi-json-tools/types"
+      ]
+    },
+    "@midi-json-tools/json-to-midi@2.2.0": {
+      "integrity": "sha512-dvKaj1B0I5pV9x1bP2G0lXEveQlwqD5hn/ExD5JMEsgsbvNl5HufUCjL72z9LDFnrIpioCRwy3tC+Y02kZCQ/Q==",
+      "dependencies": [
+        "@midi-json-tools/encode-midi-event",
+        "@midi-json-tools/types"
+      ]
+    },
+    "@midi-json-tools/midi-to-json@2.2.0": {
+      "integrity": "sha512-K8V8aWllzPSgxE6Wpctx2m4Tl8xPb8SpJxAuvgIfBDiZlryykvFW8qdpz4/uw3oXfV7+l2F4vsKyB16ESxfHjQ==",
+      "dependencies": [
+        "@midi-json-tools/types"
+      ]
+    },
+    "@midi-json-tools/types@1.1.0": {
+      "integrity": "sha512-+HzuwNVBIXbuGtS0LloDbenJD/88HAdLjNrurNDNg7GLGuELstz8ArkfWzzaVlzFi0QzjZUt/6jOPQR4vFRg6Q=="
+    },
     "@types/node@24.2.0": {
       "integrity": "sha512-3xyG3pMCq3oYCNg7/ZP+E1ooTaGB4cG8JWRsqqOYQdbWNY4zbaV0Ennrd7stjiJEFZCaybcIgpTjJWHRfBSIDw==",
       "dependencies": [
@@ -100,10 +97,10 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@midi-json-tools/json-to-midi@^2.0.2-next.5",
-      "jsr:@midi-json-tools/midi-to-json@^2.0.2-next.5",
       "jsr:@std/assert@^1.0.18",
-      "jsr:@std/cli@^1.0.27"
+      "jsr:@std/cli@^1.0.27",
+      "npm:@midi-json-tools/json-to-midi@^2.2.0",
+      "npm:@midi-json-tools/midi-to-json@^2.2.0"
     ]
   }
 }
