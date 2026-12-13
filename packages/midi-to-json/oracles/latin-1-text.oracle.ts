@@ -9,7 +9,7 @@
  *
  * The histories are byte strings, mostly not UTF-8, written as the event's
  * data; the model decodes them with the platform's UTF-8 and Latin-1
- * decoders. The driver, `read`, is shared in `midi-to-json.oracle.ts`.
+ * decoders. The driver, `read`, is shared in `shared.ts`.
  */
 
 import { type Bytes, chunk, header, vlq } from '@midi-json-tools/test-utils';

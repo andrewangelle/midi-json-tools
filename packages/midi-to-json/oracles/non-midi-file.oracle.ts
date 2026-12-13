@@ -1,5 +1,5 @@
 /**
- * Law: for every byte string that is not a MIDI file (fewer
+ * Law `not a midi file`: for every byte string that is not a MIDI file (fewer
  * than 14 bytes, not starting with "MThd", a header length below 6, or an
  * event whose status byte the reader cannot use: F1 to F6, F8 to FE, or a
  * data byte with no status before it), `midiToJson` throws an Error naming
@@ -11,7 +11,7 @@
  * ```
  *
  * The histories each break one part of a valid file, written by `bytesOf` in
- * `midi-to-json.oracle.ts`.
+ * `shared.ts`.
  *
  * Limits: files with a wrong chunk length or a truncated event are not
  * generated. The four characters of a file that does not start with "MThd"
