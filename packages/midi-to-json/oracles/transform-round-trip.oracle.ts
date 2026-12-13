@@ -13,7 +13,7 @@
  * six bytes, refuses files that other software writes.
  *
  * The model, `expectedOf`, and the driver, `read`, are shared in
- * `midi-to-json.oracle.ts`. The constructed history reaches unknown chunks
+ * `shared.ts`. The constructed history reaches unknown chunks
  * before and after the tracks with a longer header.
  *
  * Limits: unknown chunk types starting with "M" are not generated.

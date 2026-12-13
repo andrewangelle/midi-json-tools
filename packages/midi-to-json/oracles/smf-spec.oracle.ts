@@ -17,7 +17,7 @@
  * status reads such files wrong.
  *
  * The model, `expectedOf`, and the driver, `read`, are shared in
- * `midi-to-json.oracle.ts`. Constructed histories reach running status,
+ * `shared.ts`. Constructed histories reach running status,
  * running status across a velocity-0 noteOn, an escape event, an unknown meta
  * event, and a replacement character in text.
  *
