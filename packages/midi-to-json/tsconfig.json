@@ -4,6 +4,7 @@
     "paths": {
       "~/*": ["./src/*"],
       "~test/*": ["./test/*"],
+      "~oracles/*": ["./oracles/*"],
       "@midi-json-tools/midi-to-json": ["./src/index.ts"]
     }
   },
