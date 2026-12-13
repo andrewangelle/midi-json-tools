@@ -49,6 +49,7 @@ export function seen(trace: ReadonlyArray<Observation>, checkpoint: string) {
 }
 
 const events = (file: File) => file.tracks.flat();
+
 const textOf = (event: Event) =>
   Object.values(event).filter(
     (value): value is string => typeof value === 'string',
@@ -58,12 +59,15 @@ const textOf = (event: Event) =>
 export function fileStates(file: File): Array<string> {
   const all = events(file);
   const states: Array<string> = [];
+
   if (file.tracks.length === 0) {
     states.push('no tracks');
   }
+
   if (all.some((event) => event.delta >= 2 ** 21)) {
     states.push('four-byte delta');
   }
+
   if (
     all.some((event) =>
       textOf(event).some(
@@ -73,12 +77,15 @@ export function fileStates(file: File): Array<string> {
   ) {
     states.push('payload of 128 bytes or more');
   }
+
   if (all.some((event) => 'escape' in event)) {
     states.push('escape event');
   }
+
   if (all.some((event) => 'unknownMeta' in event)) {
     states.push('unknown meta event');
   }
+
   if (
     all.some(
       (event) =>
@@ -89,6 +96,7 @@ export function fileStates(file: File): Array<string> {
   ) {
     states.push('largest denominator');
   }
+
   if (
     all.some((event) =>
       /[a-f]/.test(String((event as Record<string, unknown>).sysex ?? '')),
@@ -96,9 +104,11 @@ export function fileStates(file: File): Array<string> {
   ) {
     states.push('lower-case hex');
   }
+
   if (all.some((event) => textOf(event).some((text) => text.includes('�')))) {
     states.push('replacement character');
   }
+
   if (
     all.some(
       (event) =>
@@ -107,6 +117,7 @@ export function fileStates(file: File): Array<string> {
   ) {
     states.push('noteOn with velocity 0');
   }
+
   return states;
 }
 
