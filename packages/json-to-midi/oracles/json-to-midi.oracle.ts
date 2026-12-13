@@ -86,7 +86,14 @@ import {
   parsed,
   withFirst,
 } from '@midi-json-tools/test-utils';
-import { differs, type Observation, oracleProperty, pass, type Verdict, violation } from '@tanstack/oracles';
+import {
+  differs,
+  type Observation,
+  oracleProperty,
+  pass,
+  type Verdict,
+  violation,
+} from '@tanstack/oracles';
 import fc from 'fast-check';
 
 const AUTHORITY_LAYOUT =
@@ -96,7 +103,10 @@ const AUTHORITY_LAYOUT =
 
 // Calls the real `jsonToMidi` and records its bytes, or its error's message:
 // a throw is an observation the check judges, not a crash.
-function write(input: unknown, observe: (checkpoint: string, value: unknown) => void) {
+function write(
+  input: unknown,
+  observe: (checkpoint: string, value: unknown) => void,
+) {
   try {
     observe('bytes', [...new Uint8Array(jsonToMidi(input as File as never))]);
   } catch (error) {
@@ -110,23 +120,63 @@ const seen = (trace: ReadonlyArray<Observation>, checkpoint: string) =>
 // ---- States the laws need --------------------------------------------------
 
 const events = (file: File) => file.tracks.flat();
-const textOf = (event: Event) => Object.values(event).filter((value): value is string => typeof value === 'string');
+const textOf = (event: Event) =>
+  Object.values(event).filter(
+    (value): value is string => typeof value === 'string',
+  );
 
 function fileStates(file: File): Array<string> {
   const all = events(file);
   const states: Array<string> = [];
-  if (file.tracks.length === 0) states.push('no tracks');
-  if (all.some((event) => event.delta >= 2 ** 21)) states.push('four-byte delta');
-  if (all.some((event) => textOf(event).some((text) => new TextEncoder().encode(text).length >= 128)))
+  if (file.tracks.length === 0) {
+    states.push('no tracks');
+  }
+  if (all.some((event) => event.delta >= 2 ** 21)) {
+    states.push('four-byte delta');
+  }
+  if (
+    all.some((event) =>
+      textOf(event).some(
+        (text) => new TextEncoder().encode(text).length >= 128,
+      ),
+    )
+  ) {
     states.push('payload of 128 bytes or more');
-  if (all.some((event) => 'escape' in event)) states.push('escape event');
-  if (all.some((event) => 'unknownMeta' in event)) states.push('unknown meta event');
-  if (all.some((event) => (event as { timeSignature?: { denominator: number } }).timeSignature?.denominator === 2 ** 255))
+  }
+  if (all.some((event) => 'escape' in event)) {
+    states.push('escape event');
+  }
+  if (all.some((event) => 'unknownMeta' in event)) {
+    states.push('unknown meta event');
+  }
+  if (
+    all.some(
+      (event) =>
+        (event as { timeSignature?: { denominator: number } }).timeSignature
+          ?.denominator ===
+        2 ** 255,
+    )
+  ) {
     states.push('largest denominator');
-  if (all.some((event) => /[a-f]/.test(String((event as Record<string, unknown>).sysex ?? '')))) states.push('lower-case hex');
-  if (all.some((event) => textOf(event).some((text) => text.includes('�')))) states.push('replacement character');
-  if (all.some((event) => (event as { noteOn?: { velocity: number } }).noteOn?.velocity === 0))
+  }
+  if (
+    all.some((event) =>
+      /[a-f]/.test(String((event as Record<string, unknown>).sysex ?? '')),
+    )
+  ) {
+    states.push('lower-case hex');
+  }
+  if (all.some((event) => textOf(event).some((text) => text.includes('�')))) {
+    states.push('replacement character');
+  }
+  if (
+    all.some(
+      (event) =>
+        (event as { noteOn?: { velocity: number } }).noteOn?.velocity === 0,
+    )
+  ) {
     states.push('noteOn with velocity 0');
+  }
   return states;
 }
 
@@ -147,7 +197,8 @@ oracleProperty({
     statement:
       'For every MIDI-file JSON whose values all fit their fields, jsonToMidi returns, without throwing, exactly the SMF 1.0 layout: MThd with length 6, the format, the number of tracks and the division; then per track MTrk with its length and, per event, the delta as a variable-length quantity and the event with its full status byte.',
     authority: AUTHORITY_LAYOUT,
-    limits: 'Lone surrogates, events with the keys of two kinds or of no kind beside their own, endOfTrack other than true, and more than 65535 tracks are not generated.',
+    limits:
+      'Lone surrogates, events with the keys of two kinds or of no kind beside their own, endOfTrack other than true, and more than 65535 tracks are not generated.',
   },
   owns: [
     'packages/json-to-midi/src/index.ts',
@@ -167,17 +218,43 @@ oracleProperty({
     arbitrary: fileArb('any'),
     runs: 100,
     fixedSeeds: [1],
-    states: ['no tracks', 'four-byte delta', 'payload of 128 bytes or more', 'escape event', 'lower-case hex', 'largest denominator'],
-    measured: ['replacement character', 'noteOn with velocity 0', 'unknown meta event'],
+    states: [
+      'no tracks',
+      'four-byte delta',
+      'payload of 128 bytes or more',
+      'escape event',
+      'lower-case hex',
+      'largest denominator',
+    ],
+    measured: [
+      'replacement character',
+      'noteOn with velocity 0',
+      'unknown meta event',
+    ],
     constructed: [
-      { name: 'no tracks', enters: ['no tracks'], build: (file: File): File => ({ ...file, tracks: [] }) },
-      boundary('four-byte delta', { delta: 0x0fffffff, endOfTrack: true } as Event),
-      boundary('payload of 128 bytes or more', { delta: 0, lyric: LONG_TEXT } as Event),
+      {
+        name: 'no tracks',
+        enters: ['no tracks'],
+        build: (file: File): File => ({ ...file, tracks: [] }),
+      },
+      boundary('four-byte delta', {
+        delta: 0x0fffffff,
+        endOfTrack: true,
+      } as Event),
+      boundary('payload of 128 bytes or more', {
+        delta: 0,
+        lyric: LONG_TEXT,
+      } as Event),
       boundary('escape event', { delta: 0, escape: 'F301' } as Event),
       boundary('lower-case hex', { delta: 0, sysex: 'f07e7f' } as Event),
       boundary('largest denominator', {
         delta: 0,
-        timeSignature: { numerator: 4, denominator: 2 ** 255, metronome: 24, thirtyseconds: 8 },
+        timeSignature: {
+          numerator: 4,
+          denominator: 2 ** 255,
+          metronome: 24,
+          thirtyseconds: 8,
+        },
       } as Event),
     ],
   },
@@ -185,14 +262,26 @@ oracleProperty({
   reached: (file) => fileStates(file),
   driver: (file, observe) => write(file, observe),
   check: (_file, trace, expected): Verdict =>
-    differs('bytes', 'bytes', seen(trace, 'bytes') ?? { threw: seen(trace, 'error') }, expected) ?? pass,
+    differs(
+      'bytes',
+      'bytes',
+      seen(trace, 'bytes') ?? { threw: seen(trace, 'error') },
+      expected,
+    ) ?? pass,
   calibrations: [
     {
       name: 'a wrong last byte',
       law: 'bytes',
       history: { constructed: 'escape event' },
       corrupt: (trace) =>
-        trace.map((o) => (o.checkpoint === 'bytes' ? { ...o, value: [...(o.value as Array<number>).slice(0, -1), 0x7f] } : o)),
+        trace.map((o) =>
+          o.checkpoint === 'bytes'
+            ? {
+                ...o,
+                value: [...(o.value as Array<number>).slice(0, -1), 0x7f],
+              }
+            : o,
+        ),
     },
   ],
 });
@@ -205,7 +294,8 @@ oracleProperty({
     statement:
       'For every MIDI-file JSON whose values all fit their fields, with hex in upper case, midiToJson(jsonToMidi(file)) deep-equals the file, except that a noteOn with velocity 0 reads back as a noteOff.',
     authority: `README.md:2 ("convert a binary MIDI file to JSON and back again"). Decision by Andrew Angelle (GitHub andrewangelle), 2026-12-12: text with a replacement character must come back unchanged, and a velocity-0 noteOn keeps reading back as noteOff.`,
-    limits: 'Lower-case hex comes back upper case, so it is not generated here. Lone surrogates are not generated.',
+    limits:
+      'Lower-case hex comes back upper case, so it is not generated here. Lone surrogates are not generated.',
   },
   owns: [
     'packages/json-to-midi/src/index.ts',
@@ -246,16 +336,36 @@ oracleProperty({
     ],
     measured: ['no tracks', 'largest denominator'],
     constructed: [
-      boundary('four-byte delta', { delta: 0x0fffffff, endOfTrack: true } as Event),
-      boundary('payload of 128 bytes or more', { delta: 0, lyric: LONG_TEXT } as Event),
+      boundary('four-byte delta', {
+        delta: 0x0fffffff,
+        endOfTrack: true,
+      } as Event),
+      boundary('payload of 128 bytes or more', {
+        delta: 0,
+        lyric: LONG_TEXT,
+      } as Event),
       boundary('escape event', { delta: 0, escape: 'F301' } as Event),
-      boundary('replacement character', { delta: 0, lyric: 'x � y é' } as Event),
-      boundary('noteOn with velocity 0', { channel: 0, delta: 0, noteOn: { noteNumber: 60, velocity: 0 } } as Event),
-      boundary('unknown meta event', { delta: 0, unknownMeta: { type: '00', data: '0001' } } as Event),
+      boundary('replacement character', {
+        delta: 0,
+        lyric: 'x � y é',
+      } as Event),
+      boundary('noteOn with velocity 0', {
+        channel: 0,
+        delta: 0,
+        noteOn: { noteNumber: 60, velocity: 0 },
+      } as Event),
+      boundary('unknown meta event', {
+        delta: 0,
+        unknownMeta: { type: '00', data: '0001' },
+      } as Event),
     ],
   },
   // The file itself, with each velocity-0 noteOn as the noteOff it reads back as.
-  model: (file) => ({ division: file.division, format: file.format, tracks: file.tracks.map((track) => track.map(parsed)) }),
+  model: (file) => ({
+    division: file.division,
+    format: file.format,
+    tracks: file.tracks.map((track) => track.map(parsed)),
+  }),
   reached: (file) => fileStates(file),
   driver: (file, observe) => {
     try {
@@ -265,7 +375,12 @@ oracleProperty({
     }
   },
   check: (_file, trace, expected): Verdict =>
-    differs('file', 'round trip', seen(trace, 'file') ?? { threw: seen(trace, 'error') }, expected) ?? pass,
+    differs(
+      'file',
+      'round trip',
+      seen(trace, 'file') ?? { threw: seen(trace, 'error') },
+      expected,
+    ) ?? pass,
   calibrations: [
     {
       name: 'text read back as Latin-1',
@@ -273,8 +388,12 @@ oracleProperty({
       history: { constructed: 'replacement character' },
       corrupt: (trace) =>
         trace.map((o) => {
-          if (o.checkpoint !== 'file') return o;
-          const file = structuredClone(o.value) as { tracks: Array<Array<Record<string, unknown>>> };
+          if (o.checkpoint !== 'file') {
+            return o;
+          }
+          const file = structuredClone(o.value) as {
+            tracks: Array<Array<Record<string, unknown>>>;
+          };
           file.tracks[0][0].lyric = 'x ï¿½ y Ã©';
           return { ...o, value: file };
         }),
@@ -292,13 +411,24 @@ oracleProperty({
 type Break = { label: string; value: unknown; parentNull?: boolean };
 
 function breaks(field: Field, kindKey: string): Array<Break> {
-  const values = (...list: Array<unknown>) => list.map((value) => ({ label: 'value', value }));
-  const missing = field.path === kindKey ? [] : [{ label: 'missing', value: undefined }];
-  const parentNull = field.path.includes('.') ? [{ label: 'parent null', value: null, parentNull: true }] : [];
+  const values = (...list: Array<unknown>) =>
+    list.map((value) => ({ label: 'value', value }));
+  const missing =
+    field.path === kindKey ? [] : [{ label: 'missing', value: undefined }];
+  const parentNull = field.path.includes('.')
+    ? [{ label: 'parent null', value: null, parentNull: true }]
+    : [];
   switch (field.type) {
     case 'int':
       return [
-        ...values(field.min - 1, field.max + 1, field.min + 0.5, Number.NaN, Number.POSITIVE_INFINITY, String(field.min)),
+        ...values(
+          field.min - 1,
+          field.max + 1,
+          field.min + 0.5,
+          Number.NaN,
+          Number.POSITIVE_INFINITY,
+          String(field.min),
+        ),
         ...missing,
         ...parentNull,
       ];
@@ -309,12 +439,20 @@ function breaks(field: Field, kindKey: string): Array<Break> {
       return [
         ...(typeof field.values[0] === 'number'
           ? values(23, '24')
-          : values(...['10', '51', '0a', 10].filter((v) => !field.values.includes(v)))),
+          : values(
+              ...['10', '51', '0a', 10].filter(
+                (v) => !field.values.includes(v),
+              ),
+            )),
         ...missing,
         ...parentNull,
       ];
     case 'pow2':
-      return [...values(3, 0.5, 2 ** 256, Number.NaN, '4'), ...missing, ...parentNull];
+      return [
+        ...values(3, 0.5, 2 ** 256, Number.NaN, '4'),
+        ...missing,
+        ...parentNull,
+      ];
     case 'hex':
       return [...values('ABC', 'ZZ', 5), ...missing];
     case 'text':
@@ -322,13 +460,24 @@ function breaks(field: Field, kindKey: string): Array<Break> {
   }
 }
 
-const setPath = (event: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> => {
+const setPath = (
+  event: Record<string, unknown>,
+  path: string,
+  value: unknown,
+): Record<string, unknown> => {
   const [head, ...rest] = path.split('.');
   if (rest.length === 0) {
     const { [head]: _old, ...others } = event;
     return value === undefined ? others : { ...others, [head]: value };
   }
-  return { ...event, [head]: setPath(event[head] as Record<string, unknown>, rest.join('.'), value) };
+  return {
+    ...event,
+    [head]: setPath(
+      event[head] as Record<string, unknown>,
+      rest.join('.'),
+      value,
+    ),
+  };
 };
 
 // Picks the entry at `track`/`index` of a file whose tracks all hold events.
@@ -336,16 +485,34 @@ const position = (file: File, track: number, index: number) => {
   const t = track % file.tracks.length;
   return { t, i: index % file.tracks[t].length };
 };
-const replaced = (file: File, t: number, i: number, entry: unknown): unknown => ({
+const replaced = (
+  file: File,
+  t: number,
+  i: number,
+  entry: unknown,
+): unknown => ({
   ...file,
-  tracks: file.tracks.map((events, k) => (k === t ? events.map((event, j) => (j === i ? entry : event)) : events)),
+  tracks: file.tracks.map((events, k) =>
+    k === t ? events.map((event, j) => (j === i ? entry : event)) : events,
+  ),
 });
-const where = (t: number, i: number) => `event at index ${i} of the track at index ${t}`;
-const shown = (value: unknown) => (typeof value === 'string' ? JSON.stringify(value) : String(value));
+const where = (t: number, i: number) =>
+  `event at index ${i} of the track at index ${t}`;
+const shown = (value: unknown) =>
+  typeof value === 'string' ? JSON.stringify(value) : String(value);
 
-type InvalidValue = { file: File; track: number; index: number; field: number; bad: number };
+type InvalidValue = {
+  file: File;
+  track: number;
+  index: number;
+  field: number;
+  bad: number;
+};
 
-const fieldsOf = (kind: Kind | undefined) => [DELTA as Field, ...(kind?.fields ?? [])];
+const fieldsOf = (kind: Kind | undefined) => [
+  DELTA as Field,
+  ...(kind?.fields ?? []),
+];
 
 // A valid event of each kind, every field at its first value: the event that
 // the constructed histories break, one field and one way at a time.
@@ -357,19 +524,39 @@ const template = (kind: Kind): Event =>
           setPath(
             event,
             field.path,
-            field.type === 'int' ? field.min : field.type === 'oneOf' ? field.values[0] : field.type === 'pow2' ? 1 : '',
+            field.type === 'int'
+              ? field.min
+              : field.type === 'oneOf'
+                ? field.values[0]
+                : field.type === 'pow2'
+                  ? 1
+                  : '',
           ),
-        Object.fromEntries(kind.fields.filter((f) => f.path.includes('.')).map((f) => [f.path.split('.')[0], {}])),
+        Object.fromEntries(
+          kind.fields
+            .filter((f) => f.path.includes('.'))
+            .map((f) => [f.path.split('.')[0], {}]),
+        ),
       ) as Event);
 const withDelta = (event: Event): Event => ({ ...event, delta: 0 });
 
 // Which way a break goes, as a declared state.
 function stateOf({ value, parentNull }: Break): string {
-  if (parentNull) return 'parent null';
-  if (value === undefined) return 'missing';
-  if (typeof value !== 'number') return 'wrong type';
-  if (Number.isNaN(value)) return 'not a number';
-  if (!Number.isInteger(value) && Number.isFinite(value)) return 'fraction';
+  if (parentNull) {
+    return 'parent null';
+  }
+  if (value === undefined) {
+    return 'missing';
+  }
+  if (typeof value !== 'number') {
+    return 'wrong type';
+  }
+  if (Number.isNaN(value)) {
+    return 'not a number';
+  }
+  if (!Number.isInteger(value) && Number.isFinite(value)) {
+    return 'fraction';
+  }
   return value < 0 ? 'below its range' : 'above its range';
 }
 
@@ -391,8 +578,10 @@ oracleProperty({
   law: {
     statement:
       'For every MIDI-file JSON with one event whose field holds a value outside its range (too large, too small, a fraction, NaN, the wrong type, or missing), jsonToMidi throws an error whose message says "<value> for "<path>"" (the value as JSON when it is a string, as JavaScript prints it otherwise) and "event at index i of the track at index t".',
-    authority: 'Decisions by Andrew Angelle (GitHub andrewangelle), 2026-12-12: jsonToMidi throws a clear error for a value its field cannot hold, naming the track, the index, and the field, and showing the value. Ranges from the SMF 1.0 specification.',
-    limits: 'Exactly one value is broken per file. A field inside an object that is null is missing: the message names a field inside that object.',
+    authority:
+      'Decisions by Andrew Angelle (GitHub andrewangelle), 2026-12-12: jsonToMidi throws a clear error for a value its field cannot hold, naming the track, the index, and the field, and showing the value. Ranges from the SMF 1.0 specification.',
+    limits:
+      'Exactly one value is broken per file. A field inside an object that is null is missing: the message names a field inside that object.',
   },
   owns: [
     'packages/json-to-midi/src/index.ts',
@@ -413,11 +602,26 @@ oracleProperty({
     runs: 100,
     fixedSeeds: [1],
     bases: 1,
-    states: ['above its range', 'below its range', 'fraction', 'not a number', 'wrong type', 'missing', 'parent null'],
+    states: [
+      'above its range',
+      'below its range',
+      'fraction',
+      'not a number',
+      'wrong type',
+      'missing',
+      'parent null',
+    ],
     constructed: EVERY_BREAK.map(({ kind, field, bad, state, name }) => ({
       name,
       enters: [state],
-      build: (h: InvalidValue): InvalidValue => ({ ...h, file: withFirst(h.file, withDelta(template(kind))), track: 0, index: 0, field, bad }),
+      build: (h: InvalidValue): InvalidValue => ({
+        ...h,
+        file: withFirst(h.file, withDelta(template(kind))),
+        track: 0,
+        index: 0,
+        field,
+        bad,
+      }),
     })),
   },
   resolve: (h: InvalidValue) => {
@@ -432,30 +636,58 @@ oracleProperty({
     const broken = b.parentNull
       ? { ...(event as Record<string, unknown>), [parent]: null }
       : setPath(event as Record<string, unknown>, field.path, b.value);
-    return { input: replaced(h.file, t, i, broken), t, i, path: field.path, parent, b };
+    return {
+      input: replaced(h.file, t, i, broken),
+      t,
+      i,
+      path: field.path,
+      parent,
+      b,
+    };
   },
   // The message shows the value and names the broken field; with its object
   // null, the field inside it is missing.
   model: (plan) => ({
-    names: [plan.b.parentNull ? `undefined for "${plan.parent}.` : `${shown(plan.b.value)} for "${plan.path}"`, where(plan.t, plan.i)],
+    names: [
+      plan.b.parentNull
+        ? `undefined for "${plan.parent}.`
+        : `${shown(plan.b.value)} for "${plan.path}"`,
+      where(plan.t, plan.i),
+    ],
   }),
   reached: (plan) => [stateOf(plan.b)],
   driver: (plan, observe) => write(plan.input, observe),
   check: (_plan, trace, expected): Verdict => {
     const message = seen(trace, 'error');
-    if (typeof message !== 'string')
-      return violation('error', 'jsonToMidi returned instead of throwing', 'invalid value', { actual: seen(trace, 'bytes'), expected });
+    if (typeof message !== 'string') {
+      return violation(
+        'error',
+        'jsonToMidi returned instead of throwing',
+        'invalid value',
+        { actual: seen(trace, 'bytes'), expected },
+      );
+    }
     const missing = expected.names.filter((name) => !message.includes(name));
     return missing.length === 0
       ? pass
-      : violation('error', `the message does not name ${missing.join(' or ')}`, 'invalid value', { actual: message, expected });
+      : violation(
+          'error',
+          `the message does not name ${missing.join(' or ')}`,
+          'invalid value',
+          { actual: message, expected },
+        );
   },
   calibrations: [
     {
       name: 'a message without the position',
       law: 'invalid value',
       history: { constructed: 'noteOn: noteOn.noteNumber, value 128' },
-      corrupt: (trace) => trace.map((o) => (o.checkpoint === 'error' ? { ...o, value: 'Invalid value 128 for "noteOn.noteNumber".' } : o)),
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error'
+            ? { ...o, value: 'Invalid value 128 for "noteOn.noteNumber".' }
+            : o,
+        ),
     },
     {
       name: 'a message without the value',
@@ -464,7 +696,11 @@ oracleProperty({
       corrupt: (trace) =>
         trace.map((o) =>
           o.checkpoint === 'error'
-            ? { ...o, value: 'Cannot encode the event at index 0 of the track at index 0. Invalid value for "noteOn.noteNumber".' }
+            ? {
+                ...o,
+                value:
+                  'Cannot encode the event at index 0 of the track at index 0. Invalid value for "noteOn.noteNumber".',
+              }
             : o,
         ),
     },
@@ -523,7 +759,16 @@ oracleProperty({
         enters: ['no event key'],
         build: (h: Unencodable): Unencodable => ({
           ...h,
-          file: { ...h.file, tracks: [...h.file.tracks.slice(0, 3), [{ delta: 0, endOfTrack: true } as Event, { delta: 0, endOfTrack: true } as Event]] },
+          file: {
+            ...h.file,
+            tracks: [
+              ...h.file.tracks.slice(0, 3),
+              [
+                { delta: 0, endOfTrack: true } as Event,
+                { delta: 0, endOfTrack: true } as Event,
+              ],
+            ],
+          },
           track: Math.min(h.file.tracks.length, 3),
           index: 1,
           entry: 5,
@@ -537,23 +782,44 @@ oracleProperty({
     return { input: replaced(h.file, t, i, entry), t, i, entry };
   },
   model: (plan) => ({ names: [where(plan.t, plan.i), 'Unencodable event'] }),
-  reached: (plan) => (typeof plan.entry === 'object' && plan.entry !== null && !Array.isArray(plan.entry) ? ['no event key'] : ['not an object']),
+  reached: (plan) =>
+    typeof plan.entry === 'object' &&
+    plan.entry !== null &&
+    !Array.isArray(plan.entry)
+      ? ['no event key']
+      : ['not an object'],
   driver: (plan, observe) => write(plan.input, observe),
   check: (_plan, trace, expected): Verdict => {
     const message = seen(trace, 'error');
-    if (typeof message !== 'string')
-      return violation('error', 'jsonToMidi returned instead of throwing', 'unencodable event', { actual: seen(trace, 'bytes'), expected });
+    if (typeof message !== 'string') {
+      return violation(
+        'error',
+        'jsonToMidi returned instead of throwing',
+        'unencodable event',
+        { actual: seen(trace, 'bytes'), expected },
+      );
+    }
     const missing = expected.names.filter((name) => !message.includes(name));
     return missing.length === 0
       ? pass
-      : violation('error', `the message does not say ${missing.join(' or ')}`, 'unencodable event', { actual: message, expected });
+      : violation(
+          'error',
+          `the message does not say ${missing.join(' or ')}`,
+          'unencodable event',
+          { actual: message, expected },
+        );
   },
   calibrations: [
     {
       name: 'the original message, with the delta only',
       law: 'unencodable event',
       history: { constructed: 'no event key in a later track' },
-      corrupt: (trace) => trace.map((o) => (o.checkpoint === 'error' ? { ...o, value: 'Unencodable event with a delta of "0".' } : o)),
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error'
+            ? { ...o, value: 'Unencodable event with a delta of "0".' }
+            : o,
+        ),
     },
     {
       name: 'a TypeError in place of the reason',
@@ -562,7 +828,11 @@ oracleProperty({
       corrupt: (trace) =>
         trace.map((o) =>
           o.checkpoint === 'error'
-            ? { ...o, value: "Cannot encode the event at index 0 of the track at index 0. Cannot read properties of null (reading 'channelPrefix')" }
+            ? {
+                ...o,
+                value:
+                  "Cannot encode the event at index 0 of the track at index 0. Cannot read properties of null (reading 'channelPrefix')",
+              }
             : o,
         ),
     },
@@ -602,20 +872,48 @@ oracleProperty({
       'packages/json-to-midi/src/index.ts:20 and its test, packages/json-to-midi/src/index.spec.ts:28. Decision by Andrew Angelle (GitHub andrewangelle), 2026-12-12: every malformed top-level input throws this error.',
     limits: 'More than 65535 tracks is not generated.',
   },
-  owns: ['packages/json-to-midi/src/index.ts', 'packages/json-to-midi/src/utils/encode-header-chunk.ts'],
+  owns: [
+    'packages/json-to-midi/src/index.ts',
+    'packages/json-to-midi/src/utils/encode-header-chunk.ts',
+  ],
   histories: {
-    arbitrary: fc.record({ file: fileArb('any'), variant: fc.nat({ max: NOT_FILES.length - 1 }) }),
+    arbitrary: fc.record({
+      file: fileArb('any'),
+      variant: fc.nat({ max: NOT_FILES.length - 1 }),
+    }),
     runs: 100,
     fixedSeeds: [1],
     states: ['binary file', 'division missing', 'track not an array'],
-    measured: ['not an object', 'division out of range', 'format out of range', 'format missing', 'tracks missing', 'tracks not an array'],
+    measured: [
+      'not an object',
+      'division out of range',
+      'format out of range',
+      'format missing',
+      'tracks missing',
+      'tracks not an array',
+    ],
     constructed: [
-      { name: 'binary file', enters: ['binary file'], build: (h: { file: File; variant: number }) => ({ ...h, variant: 5 }) },
-      { name: 'division missing', enters: ['division missing'], build: (h: { file: File; variant: number }) => ({ ...h, variant: 6 }) },
-      { name: 'track not an array', enters: ['track not an array'], build: (h: { file: File; variant: number }) => ({ ...h, variant: 17 }) },
+      {
+        name: 'binary file',
+        enters: ['binary file'],
+        build: (h: { file: File; variant: number }) => ({ ...h, variant: 5 }),
+      },
+      {
+        name: 'division missing',
+        enters: ['division missing'],
+        build: (h: { file: File; variant: number }) => ({ ...h, variant: 6 }),
+      },
+      {
+        name: 'track not an array',
+        enters: ['track not an array'],
+        build: (h: { file: File; variant: number }) => ({ ...h, variant: 17 }),
+      },
     ],
   },
-  resolve: (h: { file: File; variant: number }) => ({ input: NOT_FILES[h.variant](h.file), variant: h.variant }),
+  resolve: (h: { file: File; variant: number }) => ({
+    input: NOT_FILES[h.variant](h.file),
+    variant: h.variant,
+  }),
   model: () => INVALID_FILE,
   reached: (plan) => [
     [
@@ -642,13 +940,23 @@ oracleProperty({
   ],
   driver: (plan, observe) => write(plan.input, observe),
   check: (_plan, trace, expected): Verdict =>
-    differs('error', 'invalid file', seen(trace, 'error') ?? { returned: seen(trace, 'bytes') }, expected) ?? pass,
+    differs(
+      'error',
+      'invalid file',
+      seen(trace, 'error') ?? { returned: seen(trace, 'bytes') },
+      expected,
+    ) ?? pass,
   calibrations: [
     {
       name: 'a RangeError from the header',
       law: 'invalid file',
       history: { constructed: 'track not an array' },
-      corrupt: (trace) => trace.map((o) => (o.checkpoint === 'error' ? { ...o, value: 'Offset is outside the bounds of the DataView' } : o)),
+      corrupt: (trace) =>
+        trace.map((o) =>
+          o.checkpoint === 'error'
+            ? { ...o, value: 'Offset is outside the bounds of the DataView' }
+            : o,
+        ),
     },
   ],
 });

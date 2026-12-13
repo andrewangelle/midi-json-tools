@@ -10,6 +10,7 @@
       "**/examples/**/*.ts",
       "**/src/**/*",
       "**/test/**/*",
+      "**/oracles/**/*",
       "**/tsconfig.json",
       "**/tsdown.config.ts",
       "!**/dist/**/*",
